@@ -69,14 +69,15 @@ export async function saveSession(
             language,
             duration,
             transcriptionSummary: transcriptions
+                .filter(t => !t.isNote)
                 .map(t => `${t.speaker}: ${t.text}`)
                 .join('\n'),
-            transcriptions: transcriptions.map(t => ({
-                ...t,
-                audioUrl: undefined // Don't save blob URLs to Firestore
-            })),
+            // Drop blob URLs, and any undefined field: Firestore rejects the whole write otherwise
+            transcriptions: transcriptions.map(({ audioUrl, ...t }) =>
+                Object.fromEntries(Object.entries(t).filter(([, v]) => v !== undefined)) as unknown as TranscriptionEntry
+            ),
             averagePronunciationScore: avgScore,
-            totalUtterances: transcriptions.filter(t => t.speaker === 'You').length
+            totalUtterances: transcriptions.filter(t => t.speaker === 'You' && !t.isNote).length
         };
 
         const docRef = await addDoc(

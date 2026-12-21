@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, Suspense, lazy } from 'react';
 import {
     signInAnonymously,
     signInWithPopup,
@@ -10,6 +10,19 @@ import {
     signInWithEmailAndPassword,
 } from 'firebase/auth';
 import { auth, isFirebaseConfigured } from '../services/firebase';
+import { Modal } from './Modal';
+import { Mark } from './icons/Icons';
+
+const VoiceMark = lazy(() => import('./VoiceMark'));
+
+const AUTH_ERRORS: Record<string, string> = {
+    'auth/invalid-credential': 'That email and password don’t match. Try again.',
+    'auth/email-already-in-use': 'There’s already an account with this email. Log in instead.',
+    'auth/weak-password': 'Use a password with at least 6 characters.',
+    'auth/invalid-email': 'Check the email address and try again.',
+    'auth/too-many-requests': 'Too many attempts. Wait a few minutes, then try again.',
+    'auth/network-request-failed': 'You seem to be offline. Check your connection and try again.',
+};
 
 interface AuthContextType {
     user: User | null;
@@ -158,126 +171,59 @@ export const AuthModal: React.FC<{ onClose?: () => void }> = ({ onClose }) => {
             onClose?.();
         } catch (err: any) {
             console.error('Email auth error:', err);
-            const msg = err.message || 'Authentication failed. Please check your credentials.';
-            setError(msg.includes('auth/invalid-credential') ? 'Invalid email or password.' : msg);
+            setError(AUTH_ERRORS[err.code] ?? 'That didn’t work. Please try again.');
         } finally {
             setLoading(false);
         }
     };
 
-    return (
-        <div className={onClose ? "fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4" : "flex items-center justify-center p-4 w-full"}>
-            <div className="relative w-full max-w-md bg-[#0f1117] border border-white/10 rounded-3xl shadow-2xl overflow-hidden animate-fade-in">
-                {/* Ambient glow */}
-                <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-[#FFBF00]/40 to-[#00FF41]/40" />
-                
-                {/* Close Button if onClose is provided - although users must authenticate to use the app in some parts, a close button can be handy if they click outside or somewhere */}
-                {onClose && (
-                    <button onClick={onClose} className="absolute top-4 right-4 text-slate-500 hover:text-white transition-colors">
-                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
-                    </button>
-                )}
-
-                <div className="p-8">
-                    {/* Header */}
-                    <div className="text-center mb-8">
-                        <div className="inline-flex items-center justify-center w-14 h-14 rounded-full bg-gradient-to-br from-[#FFBF00]/20 to-[#00FF41]/20 border border-[#FFBF00]/30 mb-4">
-                            <svg className="w-7 h-7 text-[#FFBF00]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M13 10V3L4 14h7v7l9-11h-7z" />
-                            </svg>
-                        </div>
-                        <h2 className="text-2xl font-bold text-white mb-2" style={{ fontFamily: "'Inter Tight', sans-serif", letterSpacing: '-0.025em' }}>
-                            {isRegistering ? 'Create Profile' : `Welcome to GLOSS`}
-                            {!isRegistering && <span className="text-[#FFBF00]">OS</span>}
-                        </h2>
-                        <p className="text-slate-400 text-sm" style={{ fontFamily: "'IBM Plex Mono', monospace" }}>
-                            {isRegistering ? 'Register your neural architecture' : 'Authenticate to initialize your session'}
-                        </p>
-                    </div>
-
-                    {/* Error message */}
-                    {error && (
-                        <div className="mb-6 p-3 bg-rose-500/10 border border-rose-500/20 rounded-xl">
-                            <p className="text-rose-300 text-sm text-center">{error}</p>
-                        </div>
-                    )}
-
-                    {/* Email/Password Form */}
-                    <form onSubmit={handleEmailAuth} className="space-y-4 mb-6">
-                        <div>
-                            <input
-                                type="email"
-                                placeholder="Email address"
-                                value={email}
-                                onChange={(e) => setEmail(e.target.value)}
-                                className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder-slate-500 focus:outline-none focus:border-[#00FF41]/50 focus:ring-1 focus:ring-[#00FF41]/50 transition-all font-mono text-sm"
-                                required
-                            />
-                        </div>
-                        <div>
-                            <input
-                                type="password"
-                                placeholder="Password"
-                                value={password}
-                                onChange={(e) => setPassword(e.target.value)}
-                                className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder-slate-500 focus:outline-none focus:border-[#00FF41]/50 focus:ring-1 focus:ring-[#00FF41]/50 transition-all font-mono text-sm"
-                                required
-                            />
-                        </div>
-                        <button
-                            type="submit"
-                            disabled={loading}
-                            className="w-full flex justify-center py-3 bg-gradient-to-r from-[#FFBF00] to-[#00FF41] hover:from-[#FFBF00]/90 hover:to-[#00FF41]/90 text-black font-bold rounded-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed uppercase tracking-wider text-sm mt-2"
-                        >
-                            {loading ? 'Processing...' : (isRegistering ? 'Register' : 'Login')}
-                        </button>
-                    </form>
-
-                    <div className="flex items-center gap-4 mb-6">
-                        <div className="h-px bg-white/10 flex-grow"></div>
-                        <span className="text-xs text-slate-500 uppercase tracking-widest font-mono">OR</span>
-                        <div className="h-px bg-white/10 flex-grow"></div>
-                    </div>
-
-                    {/* Buttons */}
-                    <div className="space-y-3">
-                        <button
-                            onClick={handleGoogleSignIn}
-                            disabled={loading}
-                            type="button"
-                            className="w-full flex items-center justify-center gap-3 px-6 py-3 bg-white hover:bg-gray-50 text-gray-900 font-medium rounded-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-                        >
-                            <svg className="w-5 h-5" viewBox="0 0 24 24">
+    const form = (
+        <>
+            {error && <div className="notice mb-4" role="alert">{error}</div>}
+            <form onSubmit={handleEmailAuth}>
+                <label className="field"><span>Email</span>
+                    <input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+                </label>
+                <label className="field"><span>Password</span>
+                    <input type="password" autoComplete={isRegistering ? 'new-password' : 'current-password'} value={password} onChange={(e) => setPassword(e.target.value)} required />
+                </label>
+                <button type="submit" disabled={loading} className="btn btn-gold btn-wide mt-2">
+                    {loading ? <span className="spinner" /> : isRegistering ? 'Create account' : 'Log in'}
+                </button>
+            </form>
+            <div className="or">or</div>
+            <div className="grid gap-3">
+                <button type="button" onClick={handleGoogleSignIn} disabled={loading} className="btn btn-wide">
+                    <svg className="icon" aria-hidden="true" viewBox="0 0 24 24">
                                 <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
                                 <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
                                 <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" />
                                 <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" />
                             </svg>
-                            Continue with Google
-                        </button>
-
-                        <button
-                            onClick={handleGuestSignIn}
-                            disabled={loading}
-                            type="button"
-                            className="w-full px-6 py-3 bg-[#1a1d26] hover:bg-white/5 border border-white/10 text-slate-300 font-medium rounded-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-                        >
-                            Continue as Guest
-                        </button>
-                    </div>
-
-                    {/* Toggle register/login */}
-                    <div className="mt-6 text-center">
-                        <button 
-                            type="button"
-                            onClick={() => setIsRegistering(!isRegistering)}
-                            className="text-sm text-[#00FF41] hover:text-white transition-colors"
-                        >
-                            {isRegistering ? 'Already have an account? Login' : "Don't have an account? Register"}
-                        </button>
-                    </div>
-                </div>
+                    Continue with Google
+                </button>
+                <button type="button" onClick={handleGuestSignIn} disabled={loading} className="btn btn-wide">Continue as guest</button>
             </div>
+            <p className="mute mt-6 text-center">
+                {isRegistering ? 'Already have an account?' : 'New here?'}{' '}
+                <button type="button" onClick={() => { setIsRegistering(!isRegistering); setError(null); }} className="link min-h-11" style={{ color: 'var(--ink)' }}>
+                    {isRegistering ? 'Log in' : 'Create an account'}
+                </button>
+            </p>
+        </>
+    );
+    const title = isRegistering ? 'Create your account' : 'Log in';
+
+    if (onClose) return <Modal title={title} onClose={onClose}>{form}</Modal>;
+
+    return (
+        <div className="auth">
+            <section className="auth-hero">
+                <div className="brand"><Mark />Glossos</div>
+                <div className="art"><Suspense fallback={null}><VoiceMark /></Suspense></div>
+                <h1>Learn a language by talking.</h1>
+            </section>
+            <main className="auth-form"><div><h2>{title}</h2>{form}</div></main>
         </div>
     );
 };

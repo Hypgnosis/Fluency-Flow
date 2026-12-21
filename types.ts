@@ -7,6 +7,7 @@ export interface TranscriptionEntry {
   audioUrl?: string;
   phoneticAnalysis?: import('./types/phonetics').PronunciationAnalysis;
   timestamp?: number;
+  isNote?: boolean;                 // A status line, not something either person said
   sceneImageUrl?: string;          // Nano Banana Pro generated scene image
   isGeneratingImage?: boolean;      // Loading state for image generation
 }

@@ -93,7 +93,7 @@ export async function generateSceneImage(
     const lowerText = tutorText.toLowerCase();
 
     const result = (imageName: string) => ({
-        imageDataUrl: `/images/scenes/${imageName}.png`,
+        imageDataUrl: `/images/scenes/${imageName}.webp`,
         prompt: 'Instant Local Scene',
         description: tutorText,
         timestamp: Date.now(),
