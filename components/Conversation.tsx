@@ -7,7 +7,7 @@ import { upsertEntry } from '../utils/transcript';
 import { useAuth } from './AuthModal';
 import { saveSession, loadUserContext, parseProfileMistakes } from '../services/sessionManager';
 import { createMockPhoneticAnalysis } from '../services/phoneticAnalysis';
-import { shouldGenerateImage, generateSceneImage } from '../services/imageGenerationService';
+import { pickScene, type SceneId } from '../services/imageGenerationService';
 import { useMobileResilience, resumeAudioContextsIfSuspended } from '../hooks/useMobileResilience';
 import { useWebSocketSession, MAX_RECONNECT_ATTEMPTS } from '../hooks/useWebSocketSession';
 import { glossosLog, glossosWarn, glossosError, mobileLog } from '../utils/debugLog';
@@ -49,6 +49,8 @@ const Conversation: React.FC = () => {
 
     // Tutor Skills (port of Google AI Edge Gallery's Agent Skills onto Live API function calling)
     const activeSkillsRef = useRef<{ skills: TutorSkill[]; ctx: SkillContext } | null>(null);
+    /** The place already pictured, so it is not shown twice in a row. */
+    const lastSceneRef = useRef<SceneId | null>(null);
     const reviewMemoryRef = useRef(newReviewMemory());
     const profileMistakesRef = useRef<{ incorrect: string; correct: string }[]>([]);
     // Timestamped trace of the session start-up and turns (dev builds only; stripped in production).
@@ -256,44 +258,16 @@ const Conversation: React.FC = () => {
         }
     }, [addDebugLog, proficiencyLevel, selectedLanguage, nativeLanguage]);
 
-    // Nano Banana Pro Scene Image Generation
-    const handleGenerateSceneImage = useCallback(async (entryId: number, tutorText: string) => {
+    // When the tutor names a place, show its picture from the library (instant, free).
+    const showScene = useCallback((entryId: number, tutorText: string) => {
         if (!sceneImagesEnabled) return;
-        if (!shouldGenerateImage(tutorText)) return;
-
-        // Mark entry as generating
-        setTranscriptionLog(prev =>
-            prev.map(entry =>
-                entry.id === entryId
-                    ? { ...entry, isGeneratingImage: true }
-                    : entry
-            )
-        );
-
-        try {
-            const result = await generateSceneImage(tutorText, selectedLanguage);
-            setTranscriptionLog(prev =>
-                prev.map(entry =>
-                    entry.id === entryId
-                        ? {
-                            ...entry,
-                            sceneImageUrl: result.imageDataUrl,
-                            isGeneratingImage: false,
-                        }
-                        : entry
-                )
-            );
-        } catch (err) {
-            console.error('Scene image generation failed:', err);
-            setTranscriptionLog(prev =>
-                prev.map(entry =>
-                    entry.id === entryId
-                        ? { ...entry, isGeneratingImage: false }
-                        : entry
-                )
-            );
-        }
-    }, [sceneImagesEnabled, selectedLanguage]);
+        const scene = pickScene(tutorText, lastSceneRef.current);
+        if (!scene) return;
+        lastSceneRef.current = scene.id;
+        setTranscriptionLog(prev => prev.map(entry =>
+            entry.id === entryId ? { ...entry, sceneImageUrl: scene.src, sceneImageAlt: scene.alt } : entry
+        ));
+    }, [sceneImagesEnabled]);
 
     /** Adds what a skill showed (mistake noted, word saved, card...) to the conversation. */
     const appendAttachments = useCallback((attachments: SkillAttachment[]) => {
@@ -431,11 +405,11 @@ const Conversation: React.FC = () => {
                         })
                     );
 
-                    // Trigger Nano Banana Pro scene image generation for tutor messages
+                    // Show a picture when the tutor names a new place
                     const outputText = currentOutputTranscriptionRef.current.text;
                     const outputEntryId = currentOutputTranscriptionRef.current.id;
                     if (outputText && outputEntryId !== -1) {
-                        handleGenerateSceneImage(outputEntryId, outputText);
+                        showScene(outputEntryId, outputText);
                     }
 
                     // Tutor Skills: review the finished exchange in the background
@@ -520,7 +494,7 @@ const Conversation: React.FC = () => {
         } catch (msgErr) {
             glossosError('Error handling server message:', msgErr);
         }
-    }, [addDebugLog, handleGenerateSceneImage, handleToolCall, appendAttachments]);
+    }, [addDebugLog, showScene, handleToolCall, appendAttachments]);
 
     const startConversation = async () => {
         addDebugLog('Start clicked');
@@ -599,6 +573,7 @@ const Conversation: React.FC = () => {
                     throw new Error('Microphone access was blocked. Allow the microphone for this site in your browser settings, then try again.');
                 }),
             ]);
+            lastSceneRef.current = place.scene ?? null; // its picture is already beside the conversation
             const userContext = [learnerProfile, place.prompt].filter(Boolean).join('\n\n');
             addDebugLog('Microphone acquired');
             userMediaStreamRef.current = stream;

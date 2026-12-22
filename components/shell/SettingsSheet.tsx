@@ -101,7 +101,7 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({ open, onClose, loc
                 <ul className="divide-y divide-white/[0.05] overflow-hidden rounded-2xl border border-white/[0.07] bg-white/[0.02]">
                     <ToggleRow
                         title="Scene illustrations"
-                        description="Now and then your tutor paints the scene you are talking about."
+                        description="When your tutor mentions a place, like a café or an airport, you see a picture of it."
                         checked={s.sceneImages}
                         onChange={s.setSceneImages}
                     />

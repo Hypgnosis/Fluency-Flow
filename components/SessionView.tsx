@@ -4,7 +4,7 @@ import { localeFor } from '../services/languages';
 import { languageMeta } from './shell/LearningSettings';
 import type { Place } from './shell/places';
 import { SkillAttachmentView } from './skills/SkillAttachmentView';
-import { SceneImage, SceneImageSkeleton } from './SceneImage';
+import { SceneImage } from './SceneImage';
 import { ArrowLeftIcon, HelpIcon, MicrophoneIcon, PlayIcon, StopIcon } from './icons/Icons';
 import PronunciationScore from './PronunciationScoreCircle';
 import { PronunciationAnalysisCard } from './PhoneticFeedback';
@@ -58,8 +58,7 @@ const Turn = React.memo<TurnProps>(({ entry, learning, tag, ended, onReplay }) =
         return (
             <div className="turn turn-tutor">
                 <p className={`speech ${live}`} lang={tag}>{plainSpeech(entry.text)}</p>
-                {entry.isGeneratingImage && <SceneImageSkeleton />}
-                {entry.sceneImageUrl && !entry.isGeneratingImage && <SceneImage imageDataUrl={entry.sceneImageUrl} description={entry.text} />}
+                {entry.sceneImageUrl && <SceneImage src={entry.sceneImageUrl} alt={entry.sceneImageAlt ?? ''} />}
             </div>
         );
     }

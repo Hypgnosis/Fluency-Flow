@@ -1,161 +1,124 @@
-import { GoogleGenAI } from "@google/genai";
+/**
+ * Scene pictures for Talk. When the tutor sets a scene ("imagine you are at the market..."), the
+ * conversation shows a matching illustration from a fixed library in /public/images/scenes.
+ *
+ * The pictures were made with Nano Banana 3 in Google Flow and contain no writing, so they fit
+ * every language. Picking one is instant and free: nothing is generated while the user talks.
+ */
 
-const IMAGE_MODEL = 'gemini-3-pro-image-preview'; // Nano Banana Pro
-const FLASH_IMAGE_MODEL = 'gemini-2.5-flash-image'; // Nano Banana (faster fallback)
+export type SceneId =
+    | 'cafe' | 'restaurant' | 'market' | 'shop' | 'airport' | 'hotel' | 'station'
+    | 'doctor' | 'pharmacy' | 'kitchen' | 'office' | 'school' | 'park' | 'beach' | 'street';
 
-// Situational keywords that suggest an image would enhance learning
-const SITUATION_TRIGGERS = [
-    // Location-based
-    'restaurant', 'café', 'cafe', 'market', 'airport', 'hotel', 'hospital',
-    'pharmacy', 'store', 'shop', 'beach', 'park', 'museum', 'library',
-    'train station', 'bus stop', 'office', 'school', 'kitchen', 'garden',
-    'supermarket', 'bank', 'post office', 'gym', 'cinema', 'theater',
-    'bakery', 'street', 'city', 'village', 'countryside',
-    // Scenario-based
-    'imagine', 'picture this', 'scenario', 'situation', 'let\'s say',
-    'pretend', 'suppose', 'for example', 'in this case',
-    // Activity-based
-    'ordering food', 'buying', 'traveling', 'cooking', 'shopping',
-    'asking for directions', 'checking in', 'making a reservation',
-    'meeting someone', 'introducing yourself', 'at the doctor',
-    // Food & objects
-    'breakfast', 'lunch', 'dinner', 'meal', 'coffee', 'fruits', 'vegetables',
-    'clothing', 'furniture', 'animals', 'weather', 'seasons',
+export interface Scene {
+    id: SceneId;
+    src: string;
+    alt: string;
+}
+
+/**
+ * Words that put the conversation in each place, in English and Spanish plus the main place
+ * nouns in French, Portuguese, Italian and German. Matching ignores case and accents and allows
+ * a plural "s"/"es", so "cafés" and "restaurantes" match too.
+ */
+const LIBRARY: ReadonlyArray<{ id: SceneId; alt: string; words: string[] }> = [
+    {
+        id: 'cafe', alt: 'A woman orders a coffee at a café counter',
+        words: ['café', 'coffee', 'coffee shop', 'bakery', 'pastry', 'croissant', 'cafetería', 'panadería', 'pan dulce', 'boulangerie', 'padaria', 'panetteria', 'bäckerei', 'kaffee'],
+    },
+    {
+        id: 'restaurant', alt: 'A waiter takes a couple’s order in a restaurant',
+        words: ['restaurant', 'restaurante', 'ristorante', 'waiter', 'waitress', 'menu', 'menú', 'the bill', 'the check', 'dinner', 'mesero', 'mesera', 'camarero', 'camarera', 'la cuenta', 'cena', 'garçon', 'garcom', 'cameriere', 'kellner'],
+    },
+    {
+        id: 'market', alt: 'A shopper picks tomatoes at an open-air market',
+        words: ['market', 'supermarket', 'grocery', 'groceries', 'fruit', 'vegetable', 'mercado', 'supermercado', 'tianguis', 'fruta', 'verdura', 'marché', 'mercato', 'markt'],
+    },
+    {
+        id: 'shop', alt: 'A shop assistant helps a customer choose a sweater',
+        words: ['shop', 'shopping', 'store', 'clothes', 'clothing', 'mall', 'try on', 'fitting room', 'tienda', 'ropa', 'centro comercial', 'talla', 'probador', 'boutique', 'loja', 'negozio', 'geschäft'],
+    },
+    {
+        id: 'airport', alt: 'A traveler checks in for a flight at the airport',
+        words: ['airport', 'flight', 'plane', 'passport', 'boarding', 'luggage', 'suitcase', 'aeropuerto', 'vuelo', 'avión', 'pasaporte', 'equipaje', 'maleta', 'aéroport', 'aeroporto', 'flughafen'],
+    },
+    {
+        id: 'hotel', alt: 'A receptionist hands a key card to a hotel guest',
+        words: ['hotel', 'check in', 'checking in', 'reception', 'room key', 'reservation', 'recepción', 'habitación', 'reservación', 'hospedaje', 'hôtel', 'albergo'],
+    },
+    {
+        id: 'station', alt: 'A station worker gives directions on a train platform',
+        words: ['train station', 'the train', 'bus station', 'bus stop', 'subway', 'tren', 'estación de tren', 'estación de autobuses', 'parada de autobús', 'andén', 'gare', 'estação', 'stazione', 'bahnhof'],
+    },
+    {
+        id: 'doctor', alt: 'A doctor listens to a patient in a clinic',
+        words: ['doctor', 'hospital', 'clinic', 'nurse', 'appointment', 'médico', 'médica', 'doctora', 'clínica', 'consultorio', 'enfermera', 'enfermero', 'me duele', 'dolor de', 'médecin', 'medico', 'arzt', 'krankenhaus'],
+    },
+    {
+        id: 'pharmacy', alt: 'A pharmacist explains a medicine to a customer',
+        words: ['pharmacy', 'drugstore', 'medicine', 'pill', 'farmacia', 'medicina', 'medicamento', 'pastilla', 'pharmacie', 'farmácia', 'apotheke'],
+    },
+    {
+        id: 'kitchen', alt: 'Two friends cook dinner together in a home kitchen',
+        words: ['kitchen', 'cook', 'cooking', 'recipe', 'cocina', 'cocinar', 'cocinando', 'receta', 'cuisine', 'cozinha', 'cucina', 'küche'],
+    },
+    {
+        id: 'office', alt: 'A new employee meets a colleague at the office',
+        words: ['office', 'coworker', 'colleague', 'boss', 'job interview', 'oficina', 'compañero de trabajo', 'jefe', 'jefa', 'entrevista de trabajo', 'reunión', 'escritório', 'ufficio', 'büro'],
+    },
+    {
+        id: 'school', alt: 'Adult students in a bright classroom',
+        words: ['school', 'classroom', 'university', 'library', 'escuela', 'colegio', 'salón de clases', 'universidad', 'biblioteca', 'école', 'escola', 'scuola', 'schule'],
+    },
+    {
+        id: 'park', alt: 'Friends walking a dog greet a neighbor in the park',
+        words: ['park', 'picnic', 'garden', 'parque', 'jardín', 'parc', 'parco', 'garten'],
+    },
+    {
+        id: 'beach', alt: 'A couple sets up an umbrella on a sunny beach',
+        words: ['beach', 'ocean', 'swim', 'swimming', 'playa', 'nadar', 'plage', 'praia', 'spiaggia', 'strand'],
+    },
+    {
+        id: 'street', alt: 'A local gives a tourist directions on a city street',
+        words: ['street', 'downtown', 'directions', 'neighborhood', 'turn left', 'turn right', 'calle', 'centro', 'cuadra', 'cómo llego', 'a la derecha', 'a la izquierda', 'rue', 'rua', 'strasse'],
+    },
 ];
 
-export interface SceneImageResult {
-    imageDataUrl: string;
-    prompt: string;
-    description: string;
-    timestamp: number;
-}
+/** Lowercase without accents, so "Café" and "cafe" are the same word. */
+const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+const MATCHERS = LIBRARY.map(scene => ({
+    ...scene,
+    re: new RegExp(`\\b(?:${scene.words.map(w => escapeRe(fold(w)).replace(/ /g, '\\s+')).join('|')})(?:s|es)?\\b`, 'g'),
+}));
+
+export const sceneSrc = (id: SceneId) => `/images/scenes/${id}.webp`;
 
 /**
- * Determines if the tutor's message describes a situation that would benefit
- * from a visual illustration.
+ * The picture for what the tutor just said, or null when it names no place we have a picture
+ * for, or names the same place as the picture already shown (the conversation is still there).
  */
-export function shouldGenerateImage(tutorText: string): boolean {
-    const lowerText = tutorText.toLowerCase();
-    // Need at least 30 characters to be a meaningful situational description
-    if (lowerText.length < 30) return false;
-
-    const matchCount = SITUATION_TRIGGERS.filter(trigger =>
-        lowerText.includes(trigger)
-    ).length;
-
-    // Require at least 1 strong trigger match
-    return matchCount >= 1;
-}
-
-/**
- * Builds a rich image generation prompt from the tutor's conversational text.
- * The prompt is crafted to create an immersive, educational scene.
- */
-export function buildScenePrompt(tutorText: string, language: string): string {
-    // Extract the core situation from the tutor's text
-    const basePrompt = `Create a warm, vibrant, and photorealistic illustration of this language learning situation: "${tutorText}". 
-  
-Style: The scene should look like a high-quality illustration from a modern language textbook — warm lighting, friendly atmosphere, diverse characters, with clear visual context clues. 
-The scene should be set in a ${getRegionForLanguage(language)} cultural context.
-Do NOT include any text or labels in the image.
-The image should be inviting and help a language learner understand the situation visually.
-Soft focus background, vivid foreground details, natural lighting.`;
-
-    return basePrompt;
-}
-
-/**
- * Maps target language to a cultural region for contextual image generation.
- */
-function getRegionForLanguage(language: string): string {
-    const regionMap: Record<string, string> = {
-        'Spanish': 'Spanish/Latin American',
-        'French': 'French/Parisian',
-        'German': 'German/Central European',
-        'Japanese': 'Japanese',
-        'Italian': 'Italian/Mediterranean',
-        'Korean': 'Korean',
-        'Portuguese': 'Portuguese/Brazilian',
-        'English': 'English-speaking',
-    };
-    return regionMap[language] || 'international';
-}
-
-/**
- * Generates a situational scene image using Nano Banana Pro (Gemini 3 Pro Image Preview).
- * Falls back to Nano Banana (Gemini 2.5 Flash Image) if Pro fails.
- */
-export async function generateSceneImage(
-    tutorText: string,
-    language: string,
-    usePro: boolean = true
-): Promise<SceneImageResult> {
-    const lowerText = tutorText.toLowerCase();
-
-    const result = (imageName: string) => ({
-        imageDataUrl: `/images/scenes/${imageName}.webp`,
-        prompt: 'Instant Local Scene',
-        description: tutorText,
-        timestamp: Date.now(),
-    });
-
-    if (['cafe', 'restaurant', 'bakery', 'coffee', 'breakfast', 'lunch', 'dinner', 'meal'].some(w => lowerText.includes(w))) {
-        return result('cafe');
-    }
-    if (['market', 'supermarket', 'store', 'shopping', 'buying', 'fruits', 'vegetables', 'clothing'].some(w => lowerText.includes(w))) {
-        return result('market');
-    }
-    if (['airport', 'train station', 'bus stop', 'traveling', 'hotel', 'checking in', 'making a reservation'].some(w => lowerText.includes(w))) {
-        return result('travel');
-    }
-    if (['hospital', 'pharmacy', 'doctor', 'at the doctor'].some(w => lowerText.includes(w))) {
-        return result('hospital');
-    }
-    
-    // Default / City scene
-    return result('city');
-}
-
-/**
- * Generates a quick vocabulary illustration for a specific word.
- */
-export async function generateWordIllustration(
-    word: string,
-    translation: string,
-    language: string
-): Promise<string> {
-    if (!process.env.API_KEY) {
-        throw new Error("API_KEY environment variable not set");
-    }
-
-    const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
-
-    const prompt = `A clean, simple, and beautiful illustration of "${translation}" (${word} in ${language}). 
-The image should be a clear visual representation suitable for a vocabulary flashcard. 
-Minimalist style, centered composition, white background, no text. 
-Vibrant but gentle colors, soft shadows.`;
-
-    try {
-        const response = await ai.models.generateContent({
-            model: FLASH_IMAGE_MODEL, // Use faster model for vocab cards
-            contents: prompt,
-            config: {
-                responseModalities: ['Image'],
-            },
-        });
-
-        const parts = response.candidates?.[0]?.content?.parts || [];
-
-        for (const part of parts) {
-            if (part.inlineData) {
-                const mimeType = part.inlineData.mimeType || 'image/png';
-                return `data:${mimeType};base64,${part.inlineData.data}`;
-            }
+export function pickScene(tutorText: string, previous?: SceneId | null): Scene | null {
+    const text = fold(tutorText);
+    let best: (typeof MATCHERS)[number] | null = null;
+    let bestCount = 0;
+    for (const m of MATCHERS) {
+        const count = text.match(m.re)?.length ?? 0;
+        if (count > bestCount) {
+            best = m;
+            bestCount = count;
         }
-
-        throw new Error('No image data in vocabulary illustration response');
-    } catch (error) {
-        console.error('Vocabulary illustration generation failed:', error);
-        throw error;
     }
+    if (!best || best.id === previous) return null;
+    return { id: best.id, src: sceneSrc(best.id), alt: best.alt };
 }
+
+/** A scene by id (for the dev preview of the Talk screen). */
+export function sceneById(id: SceneId): Scene {
+    const scene = LIBRARY.find(s => s.id === id) ?? LIBRARY[0];
+    return { id: scene.id, src: sceneSrc(scene.id), alt: scene.alt };
+}
+
+/** Every scene in the library (for tests and preloading). */
+export const ALL_SCENES: readonly SceneId[] = LIBRARY.map(s => s.id);
