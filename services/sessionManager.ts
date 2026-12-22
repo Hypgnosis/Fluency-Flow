@@ -2,7 +2,6 @@ import {
     collection,
     addDoc,
     doc,
-    getDoc,
     getDocs,
     query,
     where,
@@ -21,7 +20,6 @@ export interface SessionData {
     duration: number;
     transcriptionSummary: string;
     transcriptions: TranscriptionEntry[];
-    averagePronunciationScore: number;
     totalUtterances: number;
 }
 
@@ -34,6 +32,8 @@ export interface MistakeData {
     timesRepeated: number;
     resolved: boolean;
     language: string;
+    /** Why it is wrong, in the learner's own language. */
+    explanation?: string;
 }
 
 /**
@@ -57,22 +57,12 @@ export async function saveSession(
     console.log(`[GLOSSOS-DB] Saving session: ${transcriptions.length} entries, ${duration}s, language=${language}`);
 
     try {
-        // Calculate average pronunciation score
-        const scoresWithValues = transcriptions.filter(t =>
-            t.pronunciationScore !== undefined && t.pronunciationScore !== null
-        );
-
-        const avgScore = scoresWithValues.length > 0
-            ? scoresWithValues.reduce((sum, t) => sum + (t.pronunciationScore || 0), 0) / scoresWithValues.length
-            : 0;
-
         // Strip non-serializable, oversized, and undefined fields from transcriptions.
         // Firestore rejects ANY field with value `undefined`.
         // - audioUrl: blob URLs are not valid after page unload
-        // - phoneticAnalysis: deeply nested non-serializable object
         // - sceneImageUrl, sceneImageAlt: decoration, not part of what was said
         const cleanTranscriptions = transcriptions.map(t => {
-            const { audioUrl, phoneticAnalysis, sceneImageUrl, sceneImageAlt, ...rest } = t as any;
+            const { audioUrl, sceneImageUrl, sceneImageAlt, ...rest } = t as any;
             // JSON round-trip strips all `undefined` values (Firestore requirement)
             return JSON.parse(JSON.stringify(rest));
         });
@@ -85,7 +75,6 @@ export async function saveSession(
                 .map(t => `${t.speaker}: ${t.text}`)
                 .join('\n'),
             transcriptions: cleanTranscriptions,
-            averagePronunciationScore: avgScore,
             totalUtterances: transcriptions.filter(t => t.speaker === 'You').length
         };
 
@@ -106,29 +95,6 @@ export async function saveSession(
 }
 
 /**
- * Loads the most recent sessions for a user
- */
-export async function loadRecentSessions(
-    userId: string,
-    count: number = 5
-): Promise<SessionData[]> {
-    if (!db) return [];
-    try {
-        const sessionsQuery = query(
-            collection(db, `users/${userId}/sessions`),
-            orderBy('timestamp', 'desc'),
-            limit(count)
-        );
-
-        const snapshot = await getDocs(sessionsQuery);
-        return snapshot.docs.map(doc => doc.data() as SessionData);
-    } catch (error) {
-        console.error('Error loading sessions:', error);
-        return [];
-    }
-}
-
-/**
  * Logs a mistake made by the user. Resolves to true when it was written.
  */
 export async function logMistake(
@@ -136,7 +102,8 @@ export async function logMistake(
     incorrectForm: string,
     correctForm: string,
     category: MistakeData['category'],
-    language: string
+    language: string,
+    explanation?: string
 ): Promise<boolean> {
     if (!auth || !db) return false;
     const userId = auth.currentUser?.uid;
@@ -170,7 +137,8 @@ export async function logMistake(
                 timestamp: Timestamp.now(),
                 timesRepeated: 1,
                 resolved: false,
-                language
+                language,
+                ...(explanation ? { explanation } : {})
             });
         }
         return true;
@@ -266,72 +234,56 @@ export function parseProfileMistakes(context: string): { incorrect: string; corr
     return [...context.matchAll(/^- "(.+?)" → "(.+?)" \(/gm)].map(m => ({ incorrect: m[1], correct: m[2] }));
 }
 
-/**
- * Marks a mistake as resolved
- */
-export async function resolveMistake(mistakeId: string): Promise<void> {
-    if (!auth || !db) return;
-    const userId = auth.currentUser?.uid;
-    if (!userId) return;
+// ─── Progress window ──────────────────────────────────────────────────────
 
-    try {
-        const mistakeRef = doc(db, `users/${userId}/mistakes/${mistakeId}`);
-        await updateDoc(mistakeRef, {
-            resolved: true
-        });
-    } catch (error) {
-        console.error('Error resolving mistake:', error);
-    }
+export interface SavedSession {
+    id: string;
+    at: number;
+    language: string;
+    /** Seconds. */
+    duration: number;
+    entries: TranscriptionEntry[];
 }
 
-/**
- * Gets user statistics
- */
-export async function getUserStats(userId: string) {
-    if (!db) return {
-        totalSessions: 0,
-        totalMinutes: 0,
-        averagePronunciationScore: 0,
-        unresolvedMistakes: 0
-    };
-    try {
-        const sessionsSnapshot = await getDocs(collection(db, `users/${userId}/sessions`));
+export interface SavedMistake {
+    id: string;
+    incorrect: string;
+    correct: string;
+    category: MistakeData['category'];
+    language: string;
+    explanation?: string;
+    times: number;
+    learned: boolean;
+    at: number;
+}
 
-        // Mistakes query may fail if composite index doesn't exist yet
-        let unresolvedCount = 0;
-        try {
-            const mistakesSnapshot = await getDocs(query(
-                collection(db, `users/${userId}/mistakes`),
-                where('resolved', '==', false)
-            ));
-            unresolvedCount = mistakesSnapshot.size;
-        } catch (mistakeErr: any) {
-            if (mistakeErr?.code === 'failed-precondition') {
-                console.warn('[GLOSSOS-DB] Mistakes index not yet created, defaulting to 0');
-            } else {
-                console.error('[GLOSSOS-DB] Error querying mistakes:', mistakeErr);
-            }
-        }
+const millis = (t: unknown): number => (t as Timestamp | undefined)?.toMillis?.() ?? 0;
 
-        const sessions = sessionsSnapshot.docs.map(doc => doc.data() as SessionData);
-        const totalMinutes = sessions.reduce((sum, s) => sum + s.duration, 0) / 60;
-        const avgScore = sessions.length > 0
-            ? sessions.reduce((sum, s) => sum + s.averagePronunciationScore, 0) / sessions.length
-            : 0;
+/** Every saved conversation, newest first. */
+export async function listSessions(userId: string): Promise<SavedSession[]> {
+    if (!db) return [];
+    const snap = await getDocs(collection(db, `users/${userId}/sessions`));
+    return snap.docs.map(d => {
+        const s = d.data() as SessionData;
+        return { id: d.id, at: millis(s.timestamp), language: s.language, duration: s.duration || 0, entries: s.transcriptions ?? [] };
+    }).sort((a, b) => b.at - a.at);
+}
 
+/** Every mistake the tutor noted, most repeated first. */
+export async function listMistakes(userId: string): Promise<SavedMistake[]> {
+    if (!db) return [];
+    const snap = await getDocs(collection(db, `users/${userId}/mistakes`));
+    return snap.docs.map(d => {
+        const m = d.data() as MistakeData;
         return {
-            totalSessions: sessions.length,
-            totalMinutes: Math.round(totalMinutes),
-            averagePronunciationScore: Math.round(avgScore * 100) / 100,
-            unresolvedMistakes: unresolvedCount
+            id: d.id, incorrect: m.incorrectForm, correct: m.correctForm, category: m.category, language: m.language,
+            explanation: m.explanation, times: m.timesRepeated || 1, learned: !!m.resolved, at: millis(m.timestamp),
         };
-    } catch (error) {
-        console.error('[GLOSSOS-DB] Error getting stats:', error);
-        return {
-            totalSessions: 0,
-            totalMinutes: 0,
-            averagePronunciationScore: 0,
-            unresolvedMistakes: 0
-        };
-    }
+    }).filter(m => m.incorrect && m.correct).sort((a, b) => b.times - a.times || b.at - a.at);
+}
+
+/** Marks a mistake as learned (the tutor stops bringing it up), or puts it back in practice. */
+export async function setMistakeLearned(userId: string, mistakeId: string, learned: boolean): Promise<void> {
+    if (!db) return;
+    await updateDoc(doc(db, `users/${userId}/mistakes/${mistakeId}`), { resolved: learned });
 }

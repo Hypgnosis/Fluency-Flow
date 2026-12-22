@@ -7,7 +7,6 @@ import { upsertEntry } from '../utils/transcript';
 import { relisten, showableWords, UNCLEAR_NOTE } from '../services/heardText';
 import { useAuth } from './AuthModal';
 import { saveSession, loadUserContext, parseProfileMistakes } from '../services/sessionManager';
-import { createMockPhoneticAnalysis } from '../services/phoneticAnalysis';
 import { pickScene, type SceneId } from '../services/imageGenerationService';
 import { useMobileResilience, resumeAudioContextsIfSuspended } from '../hooks/useMobileResilience';
 import { useWebSocketSession, MAX_RECONNECT_ATTEMPTS } from '../hooks/useWebSocketSession';
@@ -369,8 +368,6 @@ const Conversation: React.FC = () => {
                     glossosLog('Turn complete');
                     const inputId = currentInputTranscriptionRef.current.id;
                     const outputId = currentOutputTranscriptionRef.current.id;
-                    // Cast turnComplete to any to access runtime properties
-                    const score = (message.serverContent?.turnComplete as any)?.inputTranscription?.pronunciationFeedback?.qualityScore;
 
                     const learnerWords = showableWords(currentInputTranscriptionRef.current.text, [selectedLanguage, nativeLanguage]);
 
@@ -391,19 +388,13 @@ const Conversation: React.FC = () => {
                     }
                     currentAudioChunksRef.current = [];
 
-                    // Generate mock phonetic analysis (Phase 4)
-                    // In production, this would be parsed from AI response
-                    const phoneticAnalysis = score && score < 4 ? createMockPhoneticAnalysis() : undefined;
-
                     setTranscriptionLog(prev =>
                         prev.map(entry => {
                             if (entry.id === inputId) {
                                 return {
                                     ...entry,
                                     isFinal: true,
-                                    pronunciationScore: score,
                                     audioUrl,
-                                    phoneticAnalysis,
                                     timestamp: Date.now()
                                 };
                             }

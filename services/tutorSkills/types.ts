@@ -19,7 +19,7 @@ export type SkillAttachment =
 
 /** Persistence used by skills (injected so skills are easy to test). */
 export interface SkillServices {
-    logMistake: (word: string, incorrect: string, correct: string, category: MistakeCategory, language: string) => Promise<boolean>;
+    logMistake: (word: string, incorrect: string, correct: string, category: MistakeCategory, language: string, explanation?: string) => Promise<boolean>;
     resolveMistakeByForm: (incorrect: string, language: string) => Promise<boolean>;
     saveVocab: (card: VocabCard, learnLanguage: string, nativeLanguage: string) => Promise<void>;
     fetchImpl?: typeof fetch;

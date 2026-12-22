@@ -3,9 +3,7 @@ export interface TranscriptionEntry {
   speaker: 'You' | 'Tutor';
   text: string;
   isFinal: boolean;
-  pronunciationScore?: number;
   audioUrl?: string;
-  phoneticAnalysis?: import('./types/phonetics').PronunciationAnalysis;
   timestamp?: number;
   sceneImageUrl?: string;          // Picture of the place the tutor is describing (scene library)
   sceneImageAlt?: string;          // What that picture shows, for screen readers
@@ -13,9 +11,3 @@ export interface TranscriptionEntry {
   isNote?: boolean;
   attachment?: import('./services/tutorSkills/types').SkillAttachment; // Shown by a Tutor Skill
 }
-
-// Re-export phonetic types
-export type { PhoneticFeedback, PronunciationAnalysis, PhonemeGuide } from './types/phonetics';
-
-// Re-export vision types
-export type { VocabularyCard, VisionAnalysisResult, CameraState } from './types/vision';

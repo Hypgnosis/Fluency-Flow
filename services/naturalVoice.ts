@@ -12,7 +12,7 @@
  *
  * If the voice cannot start or stays silent, say() rejects and the caller falls back to the browser.
  */
-import { releaseLiveUrl, resolveLiveWebSocketUrl } from './geminiService';
+import { releaseLiveUrl, resolveLiveWebSocketUrl, DEFAULT_VOICE } from './geminiService';
 import { decode } from '../utils/audioUtils';
 
 export const READER_MODEL = 'gemini-3.1-flash-live-preview';
@@ -48,7 +48,7 @@ interface Current {
 
 class NaturalVoice {
     private enabled = false;
-    private voiceName = 'Puck';
+    private voiceName: string = DEFAULT_VOICE;
     private ws: WebSocket | null = null;
     private opening: Promise<WebSocket> | null = null;
     private ctx: AudioContext | null = null;
@@ -60,7 +60,7 @@ class NaturalVoice {
     private endTimers = new Set<ReturnType<typeof setTimeout>>();
     private failures = 0;
 
-    /** Turns the natural voice on or off and picks the Gemini voice (Puck, Kore, Charon, Aoede, Fenrir). */
+    /** Turns the natural voice on or off and picks the Gemini voice (Kore, Charon, Aoede, Fenrir). */
     configure(opts: { enabled: boolean; voice?: string }) {
         this.enabled = opts.enabled;
         if (opts.voice && opts.voice !== this.voiceName) {

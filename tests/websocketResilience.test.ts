@@ -200,14 +200,14 @@ describe('Session Parameter Storage for Reconnection', () => {
       userContext: 'User is learning cooking vocabulary',
       proficiencyLevel: 'Beginner',
       nativeLanguage: 'English',
-      voiceName: 'Puck',
+      voiceName: 'Kore',
     };
 
     expect(lastStartParams.language).toBe('French');
     expect(lastStartParams.userContext).toBe('User is learning cooking vocabulary');
     expect(lastStartParams.proficiencyLevel).toBe('Beginner');
     expect(lastStartParams.nativeLanguage).toBe('English');
-    expect(lastStartParams.voiceName).toBe('Puck');
+    expect(lastStartParams.voiceName).toBe('Kore');
   });
 
   it('should handle empty userContext gracefully', () => {

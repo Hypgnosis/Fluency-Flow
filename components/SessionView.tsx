@@ -6,9 +6,6 @@ import type { Place } from './shell/places';
 import { SkillAttachmentView } from './skills/SkillAttachmentView';
 import { SceneImage } from './SceneImage';
 import { ArrowLeftIcon, HelpIcon, MicrophoneIcon, PlayIcon, StopIcon } from './icons/Icons';
-import PronunciationScore from './PronunciationScoreCircle';
-import { PronunciationAnalysisCard } from './PhoneticFeedback';
-import { AudioComparisonPlayer } from './AudioComparisonPlayer';
 import { helloSize } from './TalkHome';
 
 const VoiceMark = lazy(() => import('./VoiceMark'));
@@ -64,25 +61,14 @@ const Turn = React.memo<TurnProps>(({ entry, learning, tag, ended, onReplay }) =
     }
 
     return (
-        <>
-            <div className="turn turn-you">
-                <p className={`speech ${live}`} lang={tag}>{entry.text}</p>
-                {entry.isFinal && (entry.pronunciationScore !== undefined || entry.audioUrl) && (
-                    <div className="turn-tools">
-                        {typeof entry.pronunciationScore === 'number' && <PronunciationScore score={entry.pronunciationScore} />}
-                        {entry.audioUrl && (
-                            <button className="replay" onClick={() => onReplay(entry.audioUrl!)}><PlayIcon />Hear yourself</button>
-                        )}
-                    </div>
-                )}
-            </div>
-            {entry.phoneticAnalysis && entry.isFinal && (
-                <div className="turn grid gap-3">
-                    <PronunciationAnalysisCard analysis={entry.phoneticAnalysis} />
-                    {entry.audioUrl && <AudioComparisonPlayer userAudioUrl={entry.audioUrl} word={entry.text.split(' ')[0]} />}
+        <div className="turn turn-you">
+            <p className={`speech ${live}`} lang={tag}>{entry.text}</p>
+            {entry.isFinal && entry.audioUrl && (
+                <div className="turn-tools">
+                    <button className="replay" onClick={() => onReplay(entry.audioUrl!)}><PlayIcon />Hear yourself</button>
                 </div>
             )}
-        </>
+        </div>
     );
 });
 Turn.displayName = 'Turn';

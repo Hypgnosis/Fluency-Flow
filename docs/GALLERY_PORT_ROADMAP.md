@@ -75,7 +75,6 @@ Gallery's core idea, on-device inference, rebuilt for the browser.
 
 ## Known follow-ups
 
-- Phonetic feedback is still mocked (`createMockPhoneticAnalysis`). The `pronunciationFeedback.qualityScore` field it reads does not exist in the Live API.
 - `services/visionService.ts`, `components/CameraCapture.tsx`, `components/VocabularyCard.tsx` and the `server/` folder are no longer used and can be deleted.
 - Netlify-native rate limiting (`config.rateLimit` in the function files) could replace the in-memory limiter if abuse shows up.
 - **Models (updated 2026-11-23).** The voice tutor uses `gemini-3.8-live`, with `gemini-3.1-flash-live-preview` and then `gemini-2.5-flash-native-audio-latest` as automatic fallbacks. Microphone audio is now sent as `realtimeInput.audio`, because newer Live models reject or ignore the old `mediaChunks` field. Text calls go through `TEXT_MODELS` / `FAST_MODELS` with 8 s per-model timeouts and a 3-minute cooldown for models that fail. In testing the 3.x Flash text models were heavily overloaded (503 after up to 129 s), while `gemini-2.5-flash` answered in under a second.

@@ -38,7 +38,7 @@ describe('natural voice reader', () => {
         FakeWebSocket.all = [];
         vi.stubGlobal('WebSocket', FakeWebSocket);
         vi.stubGlobal('AudioContext', FakeAudioContext);
-        _setLiveConfig({ proxyUrl: '', devApiKey: 'dev-key' });
+        _setLiveConfig({ devApiKey: 'dev-key' });
     });
     afterEach(() => vi.unstubAllGlobals());
 
@@ -100,7 +100,7 @@ describe('language hints', () => {
         FakeWebSocket.all = [];
         vi.stubGlobal('WebSocket', FakeWebSocket);
         vi.stubGlobal('AudioContext', FakeAudioContext);
-        _setLiveConfig({ proxyUrl: '', devApiKey: 'dev-key' });
+        _setLiveConfig({ devApiKey: 'dev-key' });
     });
     afterEach(() => vi.unstubAllGlobals());
 

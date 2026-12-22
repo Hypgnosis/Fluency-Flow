@@ -13,9 +13,7 @@ dist-ssr
 .env
 *.local
 
-# Server proxy secrets
-server/.env
-server/node_modules
+server/
 
 # Editor directories and files
 .vscode/*

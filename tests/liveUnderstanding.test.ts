@@ -24,8 +24,8 @@ class FakeWebSocket {
     close() { /* noop */ }
 }
 const start = (learning: string, model = 'gemini-3.8-live') => {
-    _setLiveConfig({ proxyUrl: '', devApiKey: 'dev-key', model });
-    return startLiveSession({ onOpen: vi.fn(), onMessage: vi.fn(), onError: vi.fn(), onClose: vi.fn() }, learning, '', 'Beginner', 'English', 'Puck');
+    _setLiveConfig({ devApiKey: 'dev-key', model });
+    return startLiveSession({ onOpen: vi.fn(), onMessage: vi.fn(), onError: vi.fn(), onClose: vi.fn() }, learning, '', 'Beginner', 'English', 'Kore');
 };
 
 describe('understanding the learner', () => {

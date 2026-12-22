@@ -26,7 +26,6 @@ export default defineConfig(({ mode, command }) => {
     },
     plugins: [react(), tailwindcss(), offlineAssets(), forbidSecretsInBundle({ GEMINI_API_KEY: geminiKey })],
     define: {
-      'process.env.VITE_WS_PROXY_URL': JSON.stringify(getEnv('VITE_WS_PROXY_URL')),
       'process.env.API_KEY': JSON.stringify(devOnlyGeminiKey),
       'process.env.GEMINI_API_KEY': JSON.stringify(devOnlyGeminiKey),
       // Optional model overrides for Lens Teacher and other non-Live features

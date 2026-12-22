@@ -67,9 +67,9 @@ describe('live session text and frames', () => {
     const cb = () => ({ onOpen: vi.fn(), onMessage: vi.fn(), onError: vi.fn(), onClose: vi.fn() });
 
     const open = async (model: string) => {
-        _setLiveConfig({ proxyUrl: '', devApiKey: 'dev-key', model });
+        _setLiveConfig({ devApiKey: 'dev-key', model });
         const callbacks = cb();
-        const pending = startLiveSession(callbacks, 'Spanish', '', 'Beginner', 'English', 'Puck');
+        const pending = startLiveSession(callbacks, 'Spanish', '', 'Beginner', 'English', 'Kore');
         await vi.waitFor(() => expect(FakeWebSocket.last?.sent.length).toBe(1));
         const ws = FakeWebSocket.last!;
         ws.onmessage!({ data: JSON.stringify({ setupComplete: {} }) });

@@ -29,7 +29,7 @@ export const PERSONAS: Record<PersonaId, PersonaDefinition> = {
         id: 'buddy',
         name: 'Buddy',
         subtitle: 'Warm, upbeat, encouraging',
-        liveVoice: 'Puck',
+        liveVoice: 'Fenrir',
         template: [
             'You are Buddy, an enthusiastic, supportive, and friendly language teacher.',
             'The student speaks {MAIN_LANGUAGE} and is learning {LEARN_LANGUAGE}.',

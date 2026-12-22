@@ -57,7 +57,7 @@ describe('executeToolCalls', () => {
             args: { incorrect: 'Yo soy cansado', correct: 'Estoy cansado', category: 'grammar', explanation: 'Use estar for states' },
         }], BUILT_IN_SKILLS, ctx);
 
-        expect(ctx.services.logMistake).toHaveBeenCalledWith('Estoy cansado', 'Yo soy cansado', 'Estoy cansado', 'grammar', 'Spanish');
+        expect(ctx.services.logMistake).toHaveBeenCalledWith('Estoy cansado', 'Yo soy cansado', 'Estoy cansado', 'grammar', 'Spanish', 'Use estar for states');
         expect(out.responses).toEqual([{ id: 'c1', name: 'log_mistake', response: { status: 'logged' } }]);
         expect(out.attachments).toEqual([{
             kind: 'mistake', incorrect: 'Yo soy cansado', correct: 'Estoy cansado', category: 'grammar', explanation: 'Use estar for states',
@@ -70,7 +70,7 @@ describe('executeToolCalls', () => {
             { id: 'a', name: 'Log-Mistake', args: { incorrect: 'x', correct: 'y', category: 'nonsense' } },
             { id: 'b', name: 'launch_rockets', args: {} },
         ], BUILT_IN_SKILLS, ctx);
-        expect(ctx.services.logMistake).toHaveBeenCalledWith('y', 'x', 'y', 'grammar', 'Spanish');
+        expect(ctx.services.logMistake).toHaveBeenCalledWith('y', 'x', 'y', 'grammar', 'Spanish', undefined);
         expect(out.responses[0]).toMatchObject({ id: 'a', response: { error: 'offline' } });
         expect(out.responses[1]).toEqual({ id: 'b', name: 'launch_rockets', response: { error: 'Unknown tool: launch_rockets' } });
         expect(out.attachments).toEqual([]);
@@ -240,7 +240,7 @@ describe('turn review', () => {
             learnerText: 'hola yo soy cansado', tutorText: 'Se dice estoy cansado.', skills: BUILT_IN_SKILLS, ctx, profileMistakes: [], memory, review,
         });
         expect(attachments.map(a => a.kind)).toEqual(['mistake', 'vocab']);
-        expect(ctx.services.logMistake).toHaveBeenCalledWith('estoy cansado', 'soy cansado', 'estoy cansado', 'grammar', 'Spanish');
+        expect(ctx.services.logMistake).toHaveBeenCalledWith('estoy cansado', 'soy cansado', 'estoy cansado', 'grammar', 'Spanish', 'estar');
         expect(review.mock.calls[0][0].wants).toEqual(wantsAll);
 
         expect(await runTurnReview({ learnerText: 'sí', tutorText: 'Bien.', skills: BUILT_IN_SKILLS, ctx, profileMistakes: [], memory, review })).toEqual([]);

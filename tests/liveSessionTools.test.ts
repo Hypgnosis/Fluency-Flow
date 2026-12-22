@@ -26,7 +26,7 @@ describe('startLiveSession with Tutor Skills', () => {
         FakeWebSocket.last = null;
         FakeWebSocket.all = [];
         vi.stubGlobal('WebSocket', FakeWebSocket);
-        _setLiveConfig({ proxyUrl: '', devApiKey: 'dev-key', model: 'gemini-3.8-live' });
+        _setLiveConfig({ devApiKey: 'dev-key', model: 'gemini-3.8-live' });
     });
     afterEach(() => vi.unstubAllGlobals());
 
@@ -43,7 +43,7 @@ describe('startLiveSession with Tutor Skills', () => {
             functionDeclarations: [{ name: 'lookup_wikipedia', description: 'd', parameters: { type: 'OBJECT' } }],
             instructions: 'TOOLS:\n- lookup_wikipedia: d',
         };
-        const pending = startLiveSession(cb, 'Spanish', 'LEARNER PROFILE', 'Beginner', 'English', 'Puck', tools);
+        const pending = startLiveSession(cb, 'Spanish', 'LEARNER PROFILE', 'Beginner', 'English', 'Kore', tools);
         const ws = await setupSent();
         const setup = ws.sent[0].setup;
         expect(setup.tools).toEqual([{ functionDeclarations: tools.functionDeclarations }]);
@@ -64,12 +64,12 @@ describe('startLiveSession with Tutor Skills', () => {
     });
 
     it('omits tools when none are enabled', async () => {
-        startLiveSession(callbacks(), 'Spanish', '', 'Beginner', 'English', 'Puck');
+        startLiveSession(callbacks(), 'Spanish', '', 'Beginner', 'English', 'Kore');
         expect((await setupSent()).sent[0].setup.tools).toBeUndefined();
     });
 
     it('sends microphone audio in the current realtimeInput.audio format', async () => {
-        const pending = startLiveSession(callbacks(), 'Spanish', '', 'Beginner', 'English', 'Puck');
+        const pending = startLiveSession(callbacks(), 'Spanish', '', 'Beginner', 'English', 'Kore');
         const ws = await setupSent();
         expect(ws.sent[0].setup.model).toBe('models/gemini-3.8-live');
         ws.onmessage!({ data: JSON.stringify({ setupComplete: {} }) });
@@ -82,7 +82,7 @@ describe('startLiveSession with Tutor Skills', () => {
     it('falls back to the next Live model when one cannot start', async () => {
         expect(liveModelOrder()).toEqual(['gemini-3.8-live', 'gemini-3.1-flash-live-preview']);
         const cb = callbacks();
-        const pending = startLiveSession(cb, 'Spanish', '', 'Beginner', 'English', 'Puck');
+        const pending = startLiveSession(cb, 'Spanish', '', 'Beginner', 'English', 'Kore');
         const first = await setupSent();
         first.onclose!({ code: 1008, reason: 'model not found' });
         await vi.waitFor(() => expect(FakeWebSocket.all).toHaveLength(2));
@@ -97,7 +97,7 @@ describe('startLiveSession with Tutor Skills', () => {
 
     it('reports an error when no Live model can start', async () => {
         const cb = callbacks();
-        const pending = startLiveSession(cb, 'Spanish', '', 'Beginner', 'English', 'Puck');
+        const pending = startLiveSession(cb, 'Spanish', '', 'Beginner', 'English', 'Kore');
         for (let i = 0; i < liveModelOrder().length; i++) {
             await vi.waitFor(() => expect(FakeWebSocket.all[i]?.sent.length).toBe(1));
             FakeWebSocket.all[i].onclose!({ code: 1008, reason: 'unavailable' });
@@ -108,7 +108,7 @@ describe('startLiveSession with Tutor Skills', () => {
     });
 
     it('says the tutor is busy when Google is out of capacity', async () => {
-        const pending = startLiveSession(callbacks(), 'Spanish', '', 'Beginner', 'English', 'Puck');
+        const pending = startLiveSession(callbacks(), 'Spanish', '', 'Beginner', 'English', 'Kore');
         for (let i = 0; i < liveModelOrder().length; i++) {
             await vi.waitFor(() => expect(FakeWebSocket.all[i]?.sent.length).toBe(1));
             FakeWebSocket.all[i].onclose!({ code: 1011, reason: 'You exceeded your current quota' });
@@ -118,7 +118,7 @@ describe('startLiveSession with Tutor Skills', () => {
 
     it('closes after setup still reach the reconnect handler', async () => {
         const cb = callbacks();
-        const pending = startLiveSession(cb, 'Spanish', '', 'Beginner', 'English', 'Puck');
+        const pending = startLiveSession(cb, 'Spanish', '', 'Beginner', 'English', 'Kore');
         const ws = await setupSent();
         ws.onmessage!({ data: JSON.stringify({ setupComplete: {} }) });
         await pending;

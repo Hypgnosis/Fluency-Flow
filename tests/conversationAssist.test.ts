@@ -28,7 +28,7 @@ describe('conversation listener', () => {
     beforeEach(() => {
         FakeWebSocket.all = [];
         vi.stubGlobal('WebSocket', FakeWebSocket);
-        _setLiveConfig({ proxyUrl: '', devApiKey: 'dev-key' });
+        _setLiveConfig({ devApiKey: 'dev-key' });
     });
     afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
 

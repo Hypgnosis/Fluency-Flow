@@ -23,7 +23,6 @@ Every `/api` call must carry the signed-in user's Firebase ID token. Anonymous g
 | `GEMINI_API_KEY` | your Gemini key | Tick **"Contains secret values"**. If your plan lets you choose scopes, select **Functions**. |
 | `FIREBASE_PROJECT_ID` | `glossos` | Already there for the website. The functions use it too. |
 | other `FIREBASE_*` | unchanged | Used by the website. |
-| `VITE_WS_PROXY_URL` | *(leave unset)* | Only for a self-hosted proxy. |
 
 Redeploy after changing variables (**Deploys → Trigger deploy**).
 
@@ -43,7 +42,3 @@ Redeploy after changing variables (**Deploys → Trigger deploy**).
 
 - `npm run dev` uses `GEMINI_API_KEY` from `.env.local` directly. This is the quickest option.
 - To run the real functions locally, run `npx netlify-cli dev`. It serves the site and `/api/*` on one port.
-
-## Not needed anymore
-
-The `server/` folder (a WebSocket proxy for Cloud Run and similar hosts) is not used on Netlify. It can stay as an alternative or be deleted.

@@ -112,7 +112,7 @@ describe('resolveLiveWebSocketUrl', () => {
     });
 
     it('uses an ephemeral token from /api/live-token in production', async () => {
-        _setLiveConfig({ proxyUrl: '', devApiKey: '' });
+        _setLiveConfig({ devApiKey: '' });
         fakeAuth.currentUser = { getIdToken: async () => 'id-token-123' };
         const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ token: 'auth_tokens/a b' }), { status: 200 }));
 
@@ -125,17 +125,15 @@ describe('resolveLiveWebSocketUrl', () => {
     });
 
     it('reports token errors from the function', async () => {
-        _setLiveConfig({ proxyUrl: '', devApiKey: '' });
+        _setLiveConfig({ devApiKey: '' });
         fakeAuth.currentUser = { getIdToken: async () => 't' };
         const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ error: { message: 'The Glossos server is not configured yet.' } }), { status: 503 }));
         await expect(resolveLiveWebSocketUrl(fetchMock)).rejects.toThrow('not configured');
     });
 
-    it('uses the dev key directly, or a self-hosted proxy when configured', async () => {
-        _setLiveConfig({ proxyUrl: '', devApiKey: 'dev-key' });
+    it('uses the dev key directly in local development', async () => {
+        _setLiveConfig({ devApiKey: 'dev-key' });
         expect(await resolveLiveWebSocketUrl(vi.fn())).toMatch(/BidiGenerateContent\?key=dev-key$/);
-        _setLiveConfig({ proxyUrl: 'wss://proxy.example/', devApiKey: '' });
-        expect(await resolveLiveWebSocketUrl(vi.fn())).toBe('wss://proxy.example/ws');
     });
 });
 

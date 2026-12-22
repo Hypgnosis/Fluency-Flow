@@ -13,22 +13,21 @@ import type { LiveFunctionResponse } from './tutorSkills/types';
  * Override the first choice with GEMINI_LIVE_MODEL.
  */
 export const DEFAULT_LIVE_MODEL = 'gemini-3.8-live';
+/** The tutor's voice until the learner picks another. */
+export const DEFAULT_VOICE = 'Kore';
 // gemini-2.5-flash-native-audio is left out on purpose: it wrote clear speech down as "<noise>" or ".".
 const FALLBACK_LIVE_MODELS = ['gemini-3.1-flash-live-preview'];
 /** Shown when Google refuses a session because too many are in use. */
 export const LIVE_BUSY_MESSAGE = 'The tutor is busy right now. Please wait a minute, then try again.';
 const API_VERSION = 'v1beta';
 
-// Optional self-hosted WebSocket proxy (server/). Not needed on Netlify, where the browser gets a
-// short-lived ephemeral token from /api/live-token instead.
 const liveConfig = {
   model: process.env.GEMINI_LIVE_MODEL || DEFAULT_LIVE_MODEL,
-  proxyUrl: process.env.VITE_WS_PROXY_URL || '',
   /** Dev-only key; always empty in production builds (see vite.config.ts). */
   devApiKey: process.env.API_KEY || process.env.GEMINI_API_KEY || '',
 };
 
-/** Test hook: overrides the build-time proxy URL / dev key / model. */
+/** Test hook: overrides the build-time dev key / model. */
 export function _setLiveConfig(overrides: Partial<typeof liveConfig>) {
   Object.assign(liveConfig, overrides);
 }
@@ -76,15 +75,11 @@ export function createBlob(data: Float32Array, inputSampleRate: number, resample
 
 /**
  * Resolves the Live WebSocket URL.
- * - Self-hosted proxy, if VITE_WS_PROXY_URL is set.
  * - Local `npm run dev`: direct connection with the dev key from .env.local.
  * - Production (Netlify): asks /api/live-token for a one-use ephemeral token and connects to the
  *   constrained endpoint with it, so the real API key never reaches the browser.
  */
 export async function resolveLiveWebSocketUrl(fetchImpl: typeof fetch = fetch, purpose: LivePurpose = 'talk'): Promise<string> {
-  if (liveConfig.proxyUrl) {
-    return `${liveConfig.proxyUrl.replace(/\/$/, '')}/ws`;
-  }
   if (liveConfig.devApiKey) {
     console.warn('[GLOSSOS] [DEV] Using direct Gemini connection with the local dev key');
     return `${LIVE_WS_BASE}.${API_VERSION}.GenerativeService.BidiGenerateContent?key=${liveConfig.devApiKey}`;
@@ -117,7 +112,7 @@ export function releaseLiveUrl(url: string | undefined, used = true): void {
 
 /**
  * Starts a live session using raw WebSocket (bypasses SDK issues).
- * In production, connects through the WS proxy (API key stays server-side).
+ * In production, connects with a one-use token (API key stays server-side).
  * In development, falls back to a direct Gemini connection.
  * Returns a promise that resolves to a session-like object.
  */
@@ -207,7 +202,7 @@ export async function startLiveSession(
   userContext?: string,
   proficiencyLevel: string = 'Beginner',
   nativeLanguage: string = 'English',
-  voiceName: string = 'Puck',
+  voiceName: string = DEFAULT_VOICE,
   tools?: LiveTools
 ): Promise<LiveSession> {
 

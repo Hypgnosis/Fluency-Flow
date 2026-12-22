@@ -1,7 +1,0 @@
-{
-  "name": "GLOSSOS: Linguistic Mastery System",
-  "description": "The definitive cognitive architecture for high-performance language acquisition.",
-  "requestFramePermissions": [
-    "microphone"
-  ]
-}

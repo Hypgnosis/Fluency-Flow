@@ -1,4 +1,5 @@
 import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
+import { DEFAULT_VOICE } from '../../services/geminiService';
 import { loadSkillPrefs, saveSkillPrefs, type SkillPrefs } from '../../services/tutorSkills/registry';
 
 export interface LanguageEntry {
@@ -42,14 +43,14 @@ export const LEVELS = [
 
 /** Gemini Live voices, presented by character instead of model voice IDs. */
 export const VOICES = [
-    { id: 'Puck', label: 'Warm', description: 'Friendly and upbeat' },
     { id: 'Kore', label: 'Bright', description: 'Clear and energetic' },
     { id: 'Charon', label: 'Calm', description: 'Deep and steady' },
     { id: 'Aoede', label: 'Melodic', description: 'Smooth and expressive' },
     { id: 'Fenrir', label: 'Bold', description: 'Confident and direct' },
 ] as const;
 
-export const voiceLabel = (id: string) => VOICES.find(v => v.id === id)?.label ?? 'Warm';
+/** A voice saved by an older version may no longer be offered. */
+const knownVoice = (id: string): string => VOICES.find(v => v.id === id)?.id ?? DEFAULT_VOICE;
 
 interface LearningSettings {
     nativeLanguage: string;
@@ -80,7 +81,7 @@ export const LearningSettingsProvider: React.FC<{ children: React.ReactNode; def
     const [nativeLanguage, setNative] = useState(() => read('glossos_native_lang', defaults?.native ?? 'English'));
     const [learnLanguage, setLearn] = useState(() => read('glossos_learning_lang', defaults?.learning ?? 'Spanish'));
     const [level, setLevelState] = useState(() => read('glossos_level', 'Beginner'));
-    const [voice, setVoiceState] = useState(() => read('glossos_voice', 'Puck'));
+    const [voice, setVoiceState] = useState(() => knownVoice(read('glossos_voice', DEFAULT_VOICE)));
     const [sceneImages, setScene] = useState(() => read('glossos_scene_images', 'true') === 'true');
     const [skillPrefs, setSkills] = useState<SkillPrefs>(() => loadSkillPrefs());
 

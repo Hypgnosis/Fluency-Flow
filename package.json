@@ -1,5 +1,5 @@
 {
-  "name": "fluencyflow:-ai-language-tutor",
+  "name": "glossos",
   "private": true,
   "version": "0.0.0",
   "type": "module",
@@ -12,10 +12,8 @@
     "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
-    "@google/genai": "^1.27.0",
     "@litert-lm/core": "0.19.0",
     "@netlify/blobs": "^11.1.11",
-    "@react-three/drei": "^10.7.7",
     "@react-three/fiber": "^9.5.0",
     "firebase": "^12.6.0",
     "motion": "12.43.0",

@@ -29,10 +29,11 @@ export const logMistakeSkill: TutorSkill = {
         const correct = str(args.correct, 200);
         const category = (CATEGORIES.includes(args.category as MistakeCategory) ? args.category : 'grammar') as MistakeCategory;
         if (!incorrect || !correct) return { response: { error: 'incorrect and correct are required' } };
-        const saved = await ctx.services.logMistake(correct, incorrect, correct, category, ctx.learnLanguage);
+        const explanation = str(args.explanation, 200) || undefined;
+        const saved = await ctx.services.logMistake(correct, incorrect, correct, category, ctx.learnLanguage, explanation);
         return {
             response: { status: saved ? 'logged' : 'not_saved' },
-            attachment: { kind: 'mistake', incorrect, correct, category, explanation: str(args.explanation, 200) || undefined },
+            attachment: { kind: 'mistake', incorrect, correct, category, explanation },
         };
     },
 };
