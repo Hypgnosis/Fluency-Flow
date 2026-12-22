@@ -4,7 +4,7 @@ import {
     ConversationListener, getAssistHelp, type AssistHelp, type ReplyIdea, type Speaker,
 } from '../../services/conversationAssist';
 import { speak, stopSpeaking } from '../../services/speech';
-import { localeFor } from '../../services/languages';
+import { localeFor, spokenLanguageCodes } from '../../services/languages';
 import { languageMeta } from '../shell/LearningSettings';
 import { Icon } from '../ui/Icon';
 import { Badge, Button, Card, Eyebrow, IconButton, Spinner, cx } from '../ui/primitives';
@@ -94,7 +94,7 @@ export default function ConversationAssist({ nativeLanguage, learnLanguage, leve
             onSentence,
             onLevel: v => { levelRef.current = v; },
             onError: msg => { setError(msg); stop(); },
-        });
+        }, spokenLanguageCodes(learnLanguage, nativeLanguage));
         listenerRef.current = listener;
         try {
             await listener.start();

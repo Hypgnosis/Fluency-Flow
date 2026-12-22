@@ -19,6 +19,8 @@ export interface ReviewWants {
 }
 
 export interface TurnReview {
+    /** The learner's words with misheard ones repaired, if any needed repair. */
+    heard?: string;
     mistakes: { incorrect: string; correct: string; category: string; explanation: string }[];
     fixed: string[];
     new_words: { word: string; meaning: string; example: string; example_translation: string }[];
@@ -28,6 +30,8 @@ export interface TurnReview {
 export interface ReviewInput {
     learnerText: string;
     tutorText: string;
+    /** What the tutor said just before the learner spoke. */
+    previousTutorText?: string;
     nativeLanguage: string;
     learnLanguage: string;
     level: string;
@@ -50,10 +54,12 @@ export function buildReviewPrompt(input: ReviewInput): string {
         `You are reviewing one exchange from a spoken ${learn} lesson for a ${level} learner whose native language is ${native}.`,
         "The learner's words are a speech-recognition transcript: ignore punctuation, capitalization, missing accent marks and obvious recognition errors.",
         '',
+        ...(input.previousTutorText ? [`TUTOR asked: "${input.previousTutorText}"`] : []),
         `LEARNER said: "${learnerText}"`,
         `TUTOR replied: "${tutorText}"`,
         '',
         'Return JSON with these keys:',
+        `- "heard": the learner's sentence with only the words the speech recogniser misheard put right. A misheard word SOUNDS almost the same as the real one but makes no sense there, often because it was written in the wrong language ("I me gusta" was "Sí, me gusta"; "Grassy as" was "Gracias"). Copy every other word exactly. Never fix grammar, verb forms, articles, word choice or word order: those are the learner's own mistakes and must stay ("Yo tener hambre" stays "Yo tener hambre"; "Yesterday I go" stays "Yesterday I go"). If unsure, copy the sentence unchanged.`,
     ];
     if (wants.mistakes) {
         parts.push(`- "mistakes": clear grammar or word-choice mistakes in the LEARNER's ${learn} (never the tutor's). For each: "incorrect" (the learner's phrase), "correct" (the corrected ${learn} phrase), "category" ("grammar" or "vocabulary"), "explanation" (at most 12 words, in ${native}). Empty if there are none or the learner spoke ${native}.`);
@@ -75,7 +81,7 @@ export function buildReviewPrompt(input: ReviewInput): string {
 
 export function buildReviewSchema(wants: ReviewWants): Record<string, unknown> {
     const S = { type: 'STRING' };
-    const properties: Record<string, unknown> = {};
+    const properties: Record<string, unknown> = { heard: S };
     if (wants.mistakes) {
         properties.mistakes = {
             type: 'ARRAY',
@@ -128,6 +134,25 @@ export function detectFixedLocally(learnerText: string, profile: ReviewInput['pr
         .map(m => m.incorrect);
 }
 
+const wordsOf = (text: string) => normalizeForMatch(text).split(' ').filter(Boolean);
+
+/**
+ * The repaired sentence if it is safe to show, otherwise ''. The model may only swap a word or two for
+ * others; a change that looks like a grammar fix ("tener" to "tengo") would hide the learner's mistake.
+ */
+export function safeRepair(said: string, heard: string, mistakes: TurnReview['mistakes'] = []): string {
+    const before = wordsOf(said);
+    const after = wordsOf(heard);
+    if (!after.length || before.join(' ') === after.join(' ')) return '';
+    const lost = before.filter(w => !after.includes(w));
+    const added = after.filter(w => !before.includes(w));
+    // Something must really be replaced, and most of the sentence must stay as it was.
+    if (!lost.length || !added.length || lost.length > Math.max(1, before.length / 2) || added.length > lost.length + 1) return '';
+    if (lost.some(l => added.some(a => l.length > 1 && a.length > 1 && l.slice(0, 2) === a.slice(0, 2)))) return '';
+    if (mistakes.some(m => wordsOf(m.incorrect).some(w => lost.includes(w)) && wordsOf(m.correct).some(w => added.includes(w)))) return '';
+    return heard;
+}
+
 /**
  * Parses the model output, dropping anything malformed. `profile` maps "fixed" numbers
  * (1-based) back to the incorrect forms.
@@ -145,6 +170,7 @@ export function parseReview(raw: string, profile: ReviewInput['profileMistakes']
     const card = obj.phrase_card && typeof obj.phrase_card === 'object' ? obj.phrase_card : null;
     const rows = card ? arr(card.rows).map((r: any) => ({ target: s(r?.target), native: s(r?.native) })).filter(r => r.target) : [];
     return {
+        heard: s(obj.heard) || undefined,
         mistakes: arr(obj.mistakes)
             .map((m: any) => ({ incorrect: s(m?.incorrect), correct: s(m?.correct), category: s(m?.category) || 'grammar', explanation: s(m?.explanation) }))
             .filter(m => m.incorrect && m.correct && m.incorrect.toLowerCase() !== m.correct.toLowerCase()),
@@ -182,5 +208,5 @@ export async function reviewTurn(
     const profile = new Set(input.profileMistakes.map(m => m.incorrect.toLowerCase()));
     const fixed = [...review.fixed, ...(wants.fixed ? detectFixedLocally(input.learnerText, input.profileMistakes) : [])]
         .filter(f => profile.has(f.toLowerCase()));
-    return { ...review, fixed: [...new Set(fixed)] };
+    return { ...review, heard: safeRepair(input.learnerText, review.heard ?? '', review.mistakes) || undefined, fixed: [...new Set(fixed)] };
 }

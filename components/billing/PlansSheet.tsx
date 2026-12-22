@@ -135,7 +135,7 @@ export const PlansSheet: React.FC<{
             subtitle="1 AI minute = 1 minute talking with your tutor"
             footer={
                 <p className="text-center text-xs leading-relaxed text-slate-500">
-                    Prices in MXN, IVA included. Subscriptions renew until you cancel; paying once (card or OXXO) does not renew. Payments by Stripe: Glossos never sees your card.
+                    Prices in MXN, IVA included. Subscriptions renew until you cancel; paying once (card or OXXO) does not renew. Payments by Stripe: Glossos never sees your card. See the <a className="link" href="/terms.html" target="_blank" rel="noopener">Terms and refunds</a>.
                 </p>
             }
         >

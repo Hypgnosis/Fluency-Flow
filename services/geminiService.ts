@@ -13,7 +13,10 @@ import type { LiveFunctionResponse } from './tutorSkills/types';
  * Override the first choice with GEMINI_LIVE_MODEL.
  */
 export const DEFAULT_LIVE_MODEL = 'gemini-3.8-live';
-const FALLBACK_LIVE_MODELS = ['gemini-3.1-flash-live-preview', 'gemini-2.5-flash-native-audio-latest'];
+// gemini-2.5-flash-native-audio is left out on purpose: it wrote clear speech down as "<noise>" or ".".
+const FALLBACK_LIVE_MODELS = ['gemini-3.1-flash-live-preview'];
+/** Shown when Google refuses a session because too many are in use. */
+export const LIVE_BUSY_MESSAGE = 'The tutor is busy right now. Please wait a minute, then try again.';
 const API_VERSION = 'v1beta';
 
 // Optional self-hosted WebSocket proxy (server/). Not needed on Netlify, where the browser gets a
@@ -156,6 +159,7 @@ LISTENING
 - They are speaking ${language} with a learner's accent, or sometimes ${nativeLanguage}. Expect words that make sense as a reply to what you just said.
 - If what you heard is close to an ordinary reply, take it as that reply. Asked how they are, "very well" is far more likely than an odd word that sounds similar.
 - If you are not sure what they said, ask them to say it again. Never guess, and never tell them they said a word you are unsure about.
+- Never praise or approve something you could not make out clearly. Only say "good" or "perfect" about words you actually heard.
 
 CORRECTIONS
 - When they make a mistake, say their sentence back the right way, then give the reason in a few words${level === 'Advanced' ? '' : ` of ${nativeLanguage}`}. Correct only the most important mistake in each turn.
@@ -359,7 +363,9 @@ export async function startLiveSession(
     lastFailure = result.failure;
     console.warn(`[GLOSSOS] Live model ${model} could not start (${lastFailure}); trying the next one`);
   }
-  const message = `Could not start a voice session (${lastFailure || 'no model available'})`;
+  const message = /quota|^1011|resource.?exhausted/i.test(lastFailure)
+    ? LIVE_BUSY_MESSAGE
+    : `Could not start a voice session (${lastFailure || 'no model available'})`;
   callbacks.onError({ message } as ErrorEvent);
   throw new Error(message);
 }

@@ -80,7 +80,7 @@ describe('startLiveSession with Tutor Skills', () => {
     });
 
     it('falls back to the next Live model when one cannot start', async () => {
-        expect(liveModelOrder()).toEqual(['gemini-3.8-live', 'gemini-3.1-flash-live-preview', 'gemini-2.5-flash-native-audio-latest']);
+        expect(liveModelOrder()).toEqual(['gemini-3.8-live', 'gemini-3.1-flash-live-preview']);
         const cb = callbacks();
         const pending = startLiveSession(cb, 'Spanish', '', 'Beginner', 'English', 'Puck');
         const first = await setupSent();
@@ -98,13 +98,22 @@ describe('startLiveSession with Tutor Skills', () => {
     it('reports an error when no Live model can start', async () => {
         const cb = callbacks();
         const pending = startLiveSession(cb, 'Spanish', '', 'Beginner', 'English', 'Puck');
-        for (let i = 0; i < 3; i++) {
+        for (let i = 0; i < liveModelOrder().length; i++) {
             await vi.waitFor(() => expect(FakeWebSocket.all[i]?.sent.length).toBe(1));
             FakeWebSocket.all[i].onclose!({ code: 1008, reason: 'unavailable' });
         }
         await expect(pending).rejects.toThrow('Could not start a voice session (1008 unavailable)');
         expect(cb.onError).toHaveBeenCalledWith({ message: 'Could not start a voice session (1008 unavailable)' });
         expect(cb.onClose).not.toHaveBeenCalled();
+    });
+
+    it('says the tutor is busy when Google is out of capacity', async () => {
+        const pending = startLiveSession(callbacks(), 'Spanish', '', 'Beginner', 'English', 'Puck');
+        for (let i = 0; i < liveModelOrder().length; i++) {
+            await vi.waitFor(() => expect(FakeWebSocket.all[i]?.sent.length).toBe(1));
+            FakeWebSocket.all[i].onclose!({ code: 1011, reason: 'You exceeded your current quota' });
+        }
+        await expect(pending).rejects.toThrow('The tutor is busy right now');
     });
 
     it('closes after setup still reach the reconnect handler', async () => {

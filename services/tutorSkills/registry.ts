@@ -166,6 +166,9 @@ export function reviewToCalls(review: TurnReview, memory: ReviewMemory, wants: R
 export interface TurnReviewRequest {
     learnerText: string;
     tutorText: string;
+    previousTutorText?: string;
+    /** Called with the learner's sentence when misheard words in it were put right. */
+    onHeard?: (text: string) => void;
     skills: TutorSkill[];
     ctx: SkillContext;
     /** Unresolved mistakes from the learner profile. */
@@ -184,6 +187,7 @@ export async function runTurnReview(req: TurnReviewRequest): Promise<SkillAttach
         const review = await (req.review ?? reviewTurn)({
             learnerText: learner,
             tutorText: req.tutorText.trim(),
+            previousTutorText: req.previousTutorText?.trim(),
             nativeLanguage: req.ctx.nativeLanguage,
             learnLanguage: req.ctx.learnLanguage,
             level: req.ctx.level,
@@ -192,6 +196,7 @@ export async function runTurnReview(req: TurnReviewRequest): Promise<SkillAttach
             shownCards: [...req.memory.cards],
             wants,
         });
+        if (review.heard) req.onHeard?.(review.heard);
         const calls = reviewToCalls(review, req.memory, wants);
         if (calls.length === 0) return [];
         return (await executeToolCalls(calls, req.skills, req.ctx)).attachments;

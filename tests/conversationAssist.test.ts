@@ -50,6 +50,18 @@ describe('conversation listener', () => {
         expect(setup.systemInstruction.parts[0].text).toMatch(/never speak/i);
     });
 
+    it('names the languages it will hear, and drops the hint if it is refused', async () => {
+        const listener = new ConversationListener({ onPartial: vi.fn(), onSentence: vi.fn(), onError: vi.fn() }, ['es', 'en']);
+        const ready = (listener as any).connect();
+        await vi.waitFor(() => expect(FakeWebSocket.all[0]?.sent.length).toBe(1));
+        expect(FakeWebSocket.all[0].sent[0].setup.inputAudioTranscription).toEqual({ languageCodes: ['es', 'en'] });
+        FakeWebSocket.all[0].onclose!({ code: 1007 });
+        await vi.waitFor(() => expect(FakeWebSocket.all[1]?.sent.length).toBe(1));
+        expect(FakeWebSocket.all[1].sent[0].setup.inputAudioTranscription).toEqual({});
+        FakeWebSocket.all[1].server({ setupComplete: {} });
+        await ready;
+    });
+
     it('shows words as they come and finishes a sentence when the speaker pauses', async () => {
         const cb = { onPartial: vi.fn(), onSentence: vi.fn(), onError: vi.fn() };
         const { ws } = await connected(cb);

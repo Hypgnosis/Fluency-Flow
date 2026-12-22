@@ -15,7 +15,8 @@ export const Landing: React.FC = () => (
         </section>
         <main className="auth-form">
             <AuthModal />
-            <p className="mute small mt-6">© {new Date().getFullYear()} Glossos. For adults 18 and over.</p>
+            <p className="mute small mt-6">© {new Date().getFullYear()} High ArchyTech. For adults 18 and over.</p>
+            <p className="mute small mt-2">By continuing you agree to the <a className="link" href="/terms.html" target="_blank" rel="noopener">Terms</a> and <a className="link" href="/privacy.html" target="_blank" rel="noopener">Privacy Policy</a>.</p>
         </main>
     </div>
 );

@@ -1,9 +1,10 @@
 import React, { useState, useRef, useCallback, useEffect } from 'react';
 import { MicResampler } from '../utils/micResampler';
-import { startLiveSession, createBlob, prefetchLiveConnection, kickoffPrompt } from '../services/geminiService';
+import { startLiveSession, LIVE_BUSY_MESSAGE, createBlob, prefetchLiveConnection, kickoffPrompt } from '../services/geminiService';
 import { decode, decodeAudioData, encodeWAV } from '../utils/audioUtils';
 import { TranscriptionEntry } from '../types';
 import { upsertEntry } from '../utils/transcript';
+import { relisten, showableWords, UNCLEAR_NOTE } from '../services/heardText';
 import { useAuth } from './AuthModal';
 import { saveSession, loadUserContext, parseProfileMistakes } from '../services/sessionManager';
 import { createMockPhoneticAnalysis } from '../services/phoneticAnalysis';
@@ -52,6 +53,8 @@ const Conversation: React.FC = () => {
     /** The place already pictured, so it is not shown twice in a row. */
     const lastSceneRef = useRef<SceneId | null>(null);
     const reviewMemoryRef = useRef(newReviewMemory());
+    /** The tutor's last finished turn: context for repairing misheard words in the reply to it. */
+    const lastTutorTextRef = useRef('');
     const profileMistakesRef = useRef<{ incorrect: string; correct: string }[]>([]);
     // Timestamped trace of the session start-up and turns (dev builds only; stripped in production).
     const addDebugLog = useCallback((msg: string) => { glossosLog(`+${Math.round(performance.now())}ms ${msg}`); }, []);
@@ -344,7 +347,9 @@ const Conversation: React.FC = () => {
                     // Newer Live models send your words late, after the reply has started:
                     // keep your bubble above the reply it belongs to.
                     const replyId = currentOutputTranscriptionRef.current.id;
-                    const update = { id: entry.id, speaker: 'You' as const, text: entry.text, isFinal: false };
+                    // Never show words in an alphabet the learner is not using; "…" until they are clear.
+                    const shown = showableWords(entry.text, [selectedLanguage, nativeLanguage]) || '…';
+                    const update = { id: entry.id, speaker: 'You' as const, text: shown, isFinal: false };
                     setTranscriptionLog(prev => upsertEntry(prev, update, replyId));
                 }
 
@@ -367,7 +372,10 @@ const Conversation: React.FC = () => {
                     // Cast turnComplete to any to access runtime properties
                     const score = (message.serverContent?.turnComplete as any)?.inputTranscription?.pronunciationFeedback?.qualityScore;
 
+                    const learnerWords = showableWords(currentInputTranscriptionRef.current.text, [selectedLanguage, nativeLanguage]);
+
                     let audioUrl: string | undefined = undefined;
+                    let secondListen: Promise<string> = Promise.resolve('');
                     if (inputId !== -1 && currentAudioChunksRef.current.length > 0 && inputAudioContextRef.current) {
                         const sampleRate = inputAudioContextRef.current.sampleRate;
                         const totalLength = currentAudioChunksRef.current.reduce((sum, chunk) => sum + chunk.length, 0);
@@ -379,6 +387,7 @@ const Conversation: React.FC = () => {
                         }
                         const wavBlob = encodeWAV(combined, sampleRate, 1);
                         audioUrl = URL.createObjectURL(wavBlob);
+                        if (!learnerWords) secondListen = relisten(combined, sampleRate, selectedLanguage, nativeLanguage);
                     }
                     currentAudioChunksRef.current = [];
 
@@ -405,6 +414,13 @@ const Conversation: React.FC = () => {
                         })
                     );
 
+                    // The live transcript was unusable: listen once more, or say so honestly.
+                    if (inputId !== -1 && !learnerWords) {
+                        secondListen.then(words => setTranscriptionLog(prev => prev.map(entry =>
+                            entry.id === inputId ? { ...entry, text: words || UNCLEAR_NOTE, isNote: !words } : entry
+                        )));
+                    }
+
                     // Show a picture when the tutor names a new place
                     const outputText = currentOutputTranscriptionRef.current.text;
                     const outputEntryId = currentOutputTranscriptionRef.current.id;
@@ -417,8 +433,10 @@ const Conversation: React.FC = () => {
                     const active = activeSkillsRef.current;
                     if (active && outputText) {
                         runTurnReview({
-                            learnerText: currentInputTranscriptionRef.current.text,
+                            learnerText: learnerWords, // empty (no review) when the words were unclear
                             tutorText: outputText,
+                            previousTutorText: lastTutorTextRef.current,
+                            onHeard: text => setTranscriptionLog(prev => prev.map(e => e.id === inputId ? { ...e, text } : e)),
                             skills: active.skills,
                             ctx: active.ctx,
                             profileMistakes: profileMistakesRef.current,
@@ -426,6 +444,7 @@ const Conversation: React.FC = () => {
                         }).then(appendAttachments);
                     }
 
+                    if (outputText) lastTutorTextRef.current = outputText;
                     currentInputTranscriptionRef.current = { id: -1, text: '' };
                     currentOutputTranscriptionRef.current = { id: -1, text: '' };
                 }
@@ -494,7 +513,7 @@ const Conversation: React.FC = () => {
         } catch (msgErr) {
             glossosError('Error handling server message:', msgErr);
         }
-    }, [addDebugLog, showScene, handleToolCall, appendAttachments]);
+    }, [addDebugLog, showScene, handleToolCall, appendAttachments, selectedLanguage, nativeLanguage]);
 
     const startConversation = async () => {
         addDebugLog('Start clicked');
@@ -515,6 +534,7 @@ const Conversation: React.FC = () => {
         setTranscriptionLog([]);
         currentInputTranscriptionRef.current = { id: -1, text: '' };
         currentOutputTranscriptionRef.current = { id: -1, text: '' };
+        lastTutorTextRef.current = '';
         const now = Date.now();
         setSessionStartTime(now);
         sessionStartTimeRef.current = now;
@@ -745,7 +765,9 @@ const Conversation: React.FC = () => {
                     addDebugLog(`Socket Error: ${e.message}`);
                     glossosError('Session error:', e);
                     const errorMsg = e.message || 'Unknown connection error';
-                    if (errorMsg.includes('API key') || errorMsg.includes('401') || errorMsg.includes('403')) {
+                    if (errorMsg === LIVE_BUSY_MESSAGE) {
+                        setError(errorMsg);
+                    } else if (errorMsg.includes('API key') || errorMsg.includes('401') || errorMsg.includes('403')) {
                         setError('Invalid API Key or authorization error. Please check your credentials.');
                     } else if (errorMsg.includes('model') || errorMsg.includes('404')) {
                         setError('The selected AI model is currently unavailable. Please try again later.');

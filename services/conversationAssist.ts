@@ -51,7 +51,8 @@ export class ConversationListener {
 
     private resampler?: MicResampler;
 
-    constructor(private cb: ListenerCallbacks) { }
+    /** `languages`: codes of the languages people will speak, so other languages are not guessed. */
+    constructor(private cb: ListenerCallbacks, private languages: string[] = []) { }
 
     /** Must be called from a tap (audio needs a user gesture). */
     async start(): Promise<void> {
@@ -115,7 +116,7 @@ export class ConversationListener {
                     model: `models/${LISTENER_MODEL}`,
                     generationConfig: { responseModalities: ['AUDIO'] },
                     systemInstruction: { parts: [{ text: LISTENER_INSTRUCTION }] },
-                    inputAudioTranscription: {},
+                    inputAudioTranscription: this.languages.length ? { languageCodes: this.languages } : {},
                 },
             }));
             ws.onmessage = ev => {
@@ -132,8 +133,14 @@ export class ConversationListener {
                 if (sc?.inputTranscription?.text) this.onWords(sc.inputTranscription.text);
                 if (sc?.turnComplete) this.flush();
             };
-            ws.onclose = () => {
+            ws.onclose = ev => {
                 if (this.ws === ws) this.ws = null;
+                if (!ready && this.languages.length && (ev?.code === 1007 || ev?.code === 1008)) {
+                    // The language hints were refused: listen without them.
+                    this.languages = [];
+                    this.connect().then(resolve, reject);
+                    return;
+                }
                 if (!ready) { reject(new Error('Could not start listening. Check your connection and try again.')); return; }
                 if (this.stopped) return;
                 // Live sessions have a time limit: reconnect quietly and keep listening.

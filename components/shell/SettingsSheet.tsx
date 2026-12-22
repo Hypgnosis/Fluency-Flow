@@ -134,6 +134,8 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({ open, onClose, loc
                     <Icon name="chevronRight" size={16} className="text-slate-500" />
                 </button>
             </Section>
+
+            <p className="text-sm text-slate-400"><a className="link" href="/privacy.html" target="_blank" rel="noopener">Privacy Policy</a> · <a className="link" href="/terms.html" target="_blank" rel="noopener">Terms</a></p>
         </Sheet>
     );
 };

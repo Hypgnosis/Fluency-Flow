@@ -180,7 +180,7 @@ describe('turn review', () => {
         expect(prompt).toContain('skip these: "la taza"');
         const partial = { mistakes: true, fixed: false, words: false, card: false };
         expect(buildReviewPrompt({ ...input, wants: partial })).not.toContain('"new_words"');
-        expect(Object.keys((buildReviewSchema(partial) as any).properties)).toEqual(['mistakes']);
+        expect(Object.keys((buildReviewSchema(partial) as any).properties)).toEqual(['heard', 'mistakes']);
         expect((buildReviewSchema(wantsAll) as any).properties.phrase_card.nullable).toBe(true);
     });
 

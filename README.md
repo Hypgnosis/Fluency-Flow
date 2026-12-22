@@ -38,7 +38,7 @@ npm install
 ```
 
 ### 2. Configure Firebase
-Follow the detailed setup guide in [`PHASE3_SETUP.md`](./PHASE3_SETUP.md)
+Follow the detailed setup guide in [`firestore.rules`](./firestore.rules) and [`.env.example`](./.env.example)
 
 Quick steps:
 1. Create Firebase project at [console.firebase.google.com](https://console.firebase.google.com)
@@ -111,7 +111,6 @@ User speaks → Audio captured → Sent to Gemini Live API
 │   └── ...
 ├── App.tsx                      # Wrapped with AuthProvider
 ├── .env.example                 # Environment variable template
-└── PHASE3_SETUP.md             # Detailed setup instructions
 ```
 
 ---
@@ -184,7 +183,7 @@ User speaks → Audio captured → Sent to Gemini Live API
 ## 🐛 Common Issues
 
 ### Firebase permission errors
-→ Check Firestore rules in Firebase Console (see `PHASE3_SETUP.md`)
+→ Check Firestore rules in Firebase Console (see `firestore.rules`)
 
 ### Environment variables not loading
 → Ensure `.env.local` exists and restart dev server
@@ -210,4 +209,4 @@ MIT
 
 **Built with ❤️ to transform language learning using AI**
 
-For detailed Firebase setup instructions, see [`PHASE3_SETUP.md`](./PHASE3_SETUP.md)
+For detailed Firebase setup instructions, see [`firestore.rules`](./firestore.rules) and [`.env.example`](./.env.example)

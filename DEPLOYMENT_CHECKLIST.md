@@ -11,7 +11,7 @@ Use this checklist to verify your FluencyFlow app is ready for production.
 - [ ] Enabled **Anonymous** authentication provider
 - [ ] Enabled **Google** authentication provider
 - [ ] Created Firestore Database
-- [ ] Updated Firestore rules with the security rules from PHASE3_SETUP.md
+- [ ] Updated Firestore rules with the security rules from firestore.rules
 - [ ] Tested rules with Firestore Rules Playground (optional)
 
 ### 2. Environment Configuration
@@ -112,7 +112,7 @@ Use this checklist to verify your FluencyFlow app is ready for production.
 ### Issue: "FirebaseError: Missing or insufficient permissions"
 **Solution:**
 1. Check Firestore Rules in Firebase Console
-2. Copy rules exactly from `PHASE3_SETUP.md`
+2. Copy rules exactly from `firestore.rules`
 3. Click "Publish" to apply rules
 4. Wait 30 seconds for rules to propagate
 
@@ -251,7 +251,7 @@ Once Phase 3 is stable, you can move to **Phase 4: Advanced Audio Analysis**:
 If you encounter issues not covered here:
 1. Check browser console for errors
 2. Review Firebase Console logs
-3. Verify all steps in `PHASE3_SETUP.md`
+3. Verify all steps in `firestore.rules`
 4. Check that environment variables are loaded: `console.log(process.env)`
 
 ---
