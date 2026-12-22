@@ -1,3 +1,5 @@
+import { resampleRecording } from './micResampler';
+
 // Base64 encode
 export function encode(bytes: Uint8Array): string {
   let binary = '';
@@ -47,38 +49,11 @@ function writeString(view: DataView, offset: number, string: string) {
 }
 
 /**
- * Resamples and converts Float32 PCM to Int16 PCM.
+ * Converts a complete Float32 recording to 16 kHz Int16 PCM.
+ * For a live microphone use MicResampler, which keeps chunks joined up.
  */
 export function pcmTo16kInt16(inputData: Float32Array, inputSampleRate: number): Int16Array {
-    const targetSampleRate = 16000;
-    
-    if (inputSampleRate === targetSampleRate) {
-        const result = new Int16Array(inputData.length);
-        for (let i = 0; i < inputData.length; i++) {
-            const s = Math.max(-1, Math.min(1, inputData[i]));
-            result[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;
-        }
-        return result;
-    }
-
-    const ratio = inputSampleRate / targetSampleRate;
-    const newLength = Math.ceil(inputData.length / ratio);
-    const result = new Int16Array(newLength);
-    
-    for (let i = 0; i < newLength; i++) {
-        const index = i * ratio;
-        const floor = Math.floor(index);
-        const fraction = index - floor;
-        
-        // Linear interpolation
-        const s1 = inputData[floor] || 0;
-        const s2 = inputData[Math.ceil(index)] || s1;
-        const s = s1 + (s2 - s1) * fraction;
-        
-        const clamped = Math.max(-1, Math.min(1, s));
-        result[i] = clamped < 0 ? clamped * 0x8000 : clamped * 0x7FFF;
-    }
-    return result;
+    return resampleRecording(inputData, inputSampleRate);
 }
 
 /**
