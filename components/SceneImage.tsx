@@ -36,13 +36,13 @@ export const SceneImage: React.FC<SceneImageProps> = ({ imageDataUrl, descriptio
                     className={`h-auto w-full object-cover transition-all duration-700 ${loaded ? 'scale-100 opacity-100' : 'scale-105 opacity-0'} ${expanded ? '' : 'object-top'}`}
                 />
                 {!expanded && <div className="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-ink-850 to-transparent" />}
-                <span className="absolute bottom-2.5 right-2.5 flex items-center gap-1 rounded-full border border-white/10 bg-black/55 px-2.5 py-1 text-[11px] font-medium text-white/80 opacity-0 backdrop-blur-md transition-opacity group-hover:opacity-100">
+                <span className="absolute bottom-2.5 right-2.5 flex items-center gap-1 rounded-full border border-white/10 bg-black/55 px-2.5 py-1 text-xs font-medium text-white/80 opacity-0 transition-opacity group-hover:opacity-100">
                     <Icon name="chevronDown" size={12} className={`transition-transform ${expanded ? 'rotate-180' : ''}`} />
                     {expanded ? 'Less' : 'See all'}
                 </span>
             </button>
             <figcaption className="flex items-center gap-2 border-t border-white/[0.05] px-3.5 py-2.5 text-xs text-slate-400">
-                <Icon name="image" size={14} className="text-gold-400" />
+                <Icon name="image" size={14} className="text-fair" />
                 The scene you are talking about
             </figcaption>
         </motion.figure>
@@ -55,7 +55,7 @@ export const SceneImageSkeleton: React.FC = () => (
         <div className="relative h-[180px] overflow-hidden">
             <div className="absolute inset-0 animate-shimmer bg-gradient-to-r from-ink-850 via-ink-700 to-ink-850 bg-[length:200%_100%]" />
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-2.5 text-slate-400">
-                <span className="flex h-11 w-11 items-center justify-center rounded-2xl border border-gold-500/25 bg-gold-500/10 text-gold-400">
+                <span className="flex h-11 w-11 items-center justify-center rounded-2xl border border-gold-500/25 bg-gold-500/10 text-fair">
                     <Icon name="sparkles" size={20} className="animate-pulse" />
                 </span>
                 <span className="text-xs font-medium">Painting the scene…</span>

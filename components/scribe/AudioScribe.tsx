@@ -125,7 +125,7 @@ export const AudioScribe: React.FC<AudioScribeProps> = ({ nativeLanguage, learnL
     const learnLocale = localeFor(learnLanguage);
 
     return (
-        <div className="p-4 sm:p-6 max-w-2xl mx-auto space-y-4">
+        <div className="page-body space-y-4">
             <div>
                 <p className="text-slate-400 text-[15px] leading-relaxed">
                     Record or upload up to {MAX_CLIP_SECONDS} seconds of audio (a song, a voice note, a podcast) and get the
@@ -135,7 +135,7 @@ export const AudioScribe: React.FC<AudioScribeProps> = ({ nativeLanguage, learnL
 
             {!online && <div className="rounded-xl border border-amber-500/20 bg-amber-500/[0.05] p-3 text-amber-200 text-xs">Audio Scribe uses Gemini, so it needs an internet connection.</div>}
 
-            <div className="rounded-2xl border border-white/[0.08] bg-[#0d0d0e]/95 p-4 flex flex-col items-center gap-3">
+            <div className="rounded-2xl border border-white/[0.08] bg-ink-850 p-4 flex flex-col items-center gap-3">
                 {phase === 'recording' ? (
                     <>
                         <div className="text-3xl font-bold text-rose-300 tabular-nums" style={MONO}>
@@ -146,7 +146,7 @@ export const AudioScribe: React.FC<AudioScribeProps> = ({ nativeLanguage, learnL
                 ) : (
                     <div className="flex items-center gap-3">
                         <button onClick={startRecording} disabled={phase === 'working'}
-                            className="px-5 py-2.5 rounded-full bg-[#FFBF00]/15 border border-[#FFBF00]/40 text-[#FFBF00] text-sm font-bold disabled:opacity-40" style={MONO}>
+                            className="min-h-11 px-5 rounded-full bg-gold-500 hover:bg-gold-600 text-on-gold text-[15px] font-semibold disabled:opacity-40" style={MONO}>
                             ● Record
                         </button>
                         <input ref={fileInput} type="file" accept="audio/*" className="hidden"
@@ -161,16 +161,16 @@ export const AudioScribe: React.FC<AudioScribeProps> = ({ nativeLanguage, learnL
                 {clip && phase !== 'recording' && (
                     <div className="w-full space-y-2">
                         <audio controls src={clip.url} className="w-full" />
-                        <div className="flex items-center justify-between text-[11px] text-slate-500" style={MONO}>
+                        <div className="flex items-center justify-between text-xs text-slate-500" style={MONO}>
                             <span>{clip.seconds.toFixed(1)} s{clip.trimmed ? ` (trimmed to the first ${MAX_CLIP_SECONDS} s)` : ''}</span>
                             {phase === 'working' ? (
                                 <span className="flex items-center gap-3">
-                                    <span className="text-[#FFBF00] animate-pulse">Transcribing…</span>
+                                    <span className="text-fair animate-pulse">Transcribing…</span>
                                     <button onClick={() => abort.current?.abort()} className="hover:text-slate-300">Cancel</button>
                                 </span>
                             ) : (
                                 <button onClick={transcribe} disabled={!online}
-                                    className="px-4 py-1.5 rounded-full bg-[#3DF5A0]/15 border border-[#3DF5A0]/40 text-[#3DF5A0] font-bold disabled:opacity-40">
+                                    className="min-h-11 px-5 rounded-full bg-gold-500 hover:bg-gold-600 text-on-gold text-[15px] font-semibold disabled:opacity-40">
                                     Transcribe
                                 </button>
                             )}
@@ -187,32 +187,32 @@ export const AudioScribe: React.FC<AudioScribeProps> = ({ nativeLanguage, learnL
                         <p className="text-slate-400 text-sm">No speech was found in this clip.</p>
                     ) : (
                         <>
-                            <div className="rounded-2xl border border-white/[0.08] bg-[#0d0d0e]/95 p-4">
+                            <div className="rounded-2xl border border-white/[0.08] bg-ink-850 p-4">
                                 <div className="flex items-center justify-between mb-2">
-                                    <span className="text-[10px] uppercase tracking-[0.2em] text-slate-500 font-bold" style={MONO}>
+                                    <span className="text-xs tracking-[0.2em] text-slate-500 font-bold" style={MONO}>
                                         Transcript{result.detectedLanguage ? ` · ${result.detectedLanguage}` : ''}
                                     </span>
                                     {result.detectedLanguage.toLowerCase() === learnLanguage.toLowerCase() && (
                                         <SpeakerButton text={result.transcript} locale={learnLocale} label="Read the transcript aloud" small />
                                     )}
                                 </div>
-                                <p className="text-[#F5F5F7] text-sm leading-relaxed whitespace-pre-wrap">{result.transcript}</p>
+                                <p className="text-white text-sm leading-relaxed whitespace-pre-wrap">{result.transcript}</p>
                             </div>
                             <div className="rounded-2xl border border-white/[0.06] bg-white/[0.02] p-4">
-                                <span className="text-[10px] uppercase tracking-[0.2em] text-slate-500 font-bold" style={MONO}>Translation</span>
+                                <span className="text-xs tracking-[0.2em] text-slate-500 font-bold" style={MONO}>Translation</span>
                                 <p className="text-slate-300 text-sm leading-relaxed mt-2 whitespace-pre-wrap">{result.translation}</p>
                             </div>
                         </>
                     )}
                     {result.corrections.length > 0 && (
-                        <div className="rounded-2xl border border-[#FFBF00]/20 bg-[#FFBF00]/[0.04] p-4">
-                            <span className="text-[10px] uppercase tracking-[0.2em] text-[#FFBF00] font-bold" style={MONO}>Mistakes in what was said</span>
+                        <div className="rounded-2xl border border-gold-500/20 bg-gold-500/[0.04] p-4">
+                            <span className="text-xs tracking-[0.2em] text-fair font-bold" style={MONO}>Mistakes in what was said</span>
                             <ul className="mt-2 space-y-2">
                                 {result.corrections.map((c, i) => (
                                     <li key={i} className="text-sm">
                                         <span className="line-through text-slate-500">{c.incorrect}</span>
                                         <span className="mx-2 text-slate-500">→</span>
-                                        <span className="font-semibold text-[#3DF5A0]">{c.correct}</span>
+                                        <span className="font-semibold text-good">{c.correct}</span>
                                         {c.explanation && <p className="text-xs text-slate-400 mt-0.5">{c.explanation}</p>}
                                     </li>
                                 ))}
@@ -221,7 +221,7 @@ export const AudioScribe: React.FC<AudioScribeProps> = ({ nativeLanguage, learnL
                     )}
                     {result.words.length > 0 && (
                         <div className="space-y-2">
-                            <span className="text-[10px] uppercase tracking-[0.2em] text-slate-500 font-bold" style={MONO}>Words to learn</span>
+                            <span className="text-xs tracking-[0.2em] text-slate-500 font-bold" style={MONO}>Words to learn</span>
                             {result.words.map((w, i) => (
                                 <VocabCardView key={w.word + i} card={w} learnLocale={learnLocale}
                                     saved={Boolean(saved[w.word])} onToggleSave={() => { if (!saved[w.word]) save(i); }} />

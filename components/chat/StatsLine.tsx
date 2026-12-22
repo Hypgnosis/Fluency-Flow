@@ -1,7 +1,7 @@
 import React from 'react';
 import type { ReplyStats } from '../../services/textEngine';
 
-const MONO = { fontFamily: "'IBM Plex Mono', monospace" };
+const MONO: React.CSSProperties = { fontVariantNumeric: 'tabular-nums' };
 
 function formatLatency(ms: number): string {
     if (ms < 1000) return `${ms} ms`;
@@ -18,5 +18,5 @@ export const StatsLine: React.FC<{ stats: ReplyStats | null }> = ({ stats }) => 
         stats.decodeTokensPerSec ? `${stats.decodeTokensPerSec.toFixed(1)} tok/s` : null,
         `total ${formatLatency(stats.totalMs)}`,
     ].filter(Boolean);
-    return <span className="text-[10px] text-slate-600" style={MONO}>{parts.join(' · ')}</span>;
+    return <span className="text-xs text-slate-600" style={MONO}>{parts.join(' · ')}</span>;
 };

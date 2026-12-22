@@ -135,9 +135,9 @@ export default function ConversationAssist({ nativeLanguage, learnLanguage, leve
     const listening = status === 'listening';
 
     return (
-        <div className="relative flex h-full flex-col">
+        <div className="relative flex min-h-0 flex-1 flex-col">
             <div ref={feedRef} className="min-h-0 flex-1 overflow-y-auto">
-                <div className="mx-auto w-full max-w-2xl px-4 pb-6 pt-2 sm:px-6">
+                <div className="page-body">
                     {items.length === 0 && !partial ? (
                         <Intro listening={listening} learnName={learnLanguage} nativeName={nativeLanguage} betaName={[learn, native].find(l => l.beta)?.name} />
                     ) : (
@@ -182,7 +182,7 @@ export default function ConversationAssist({ nativeLanguage, learnLanguage, leve
 
             {/* Control dock */}
             <div className="shrink-0 px-4 pb-4 pt-1 sm:pb-6">
-                <div className="mx-auto flex max-w-xl items-center gap-3 rounded-[28px] border border-white/[0.07] bg-ink-900/75 p-2.5 shadow-[0_24px_60px_-24px_rgba(0,0,0,0.95)] backdrop-blur-2xl">
+                <div className="mx-auto flex max-w-xl items-center gap-3 rounded-full bg-raised p-2">
                     {listening ? (
                         <>
                             <div className="flex flex-1 items-center gap-3 pl-2">
@@ -219,12 +219,12 @@ export default function ConversationAssist({ nativeLanguage, learnLanguage, leve
                 {showBig && (
                     <motion.button
                         type="button"
-                        className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-6 bg-ink-950/97 px-8 text-center backdrop-blur-xl"
+                        className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-6 bg-ink-950/97 px-8 text-center"
                         onClick={() => setShowBig(null)}
                         initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
                         aria-label="Close"
                     >
-                        <motion.p initial={{ scale: 0.94 }} animate={{ scale: 1 }} className="font-display text-4xl font-bold leading-tight tracking-tight text-white sm:text-6xl">
+                        <motion.p initial={{ scale: 0.94 }} animate={{ scale: 1 }} className="speech text-5xl leading-tight text-white sm:text-7xl">
                             {showBig.text}
                         </motion.p>
                         <p className="text-lg text-slate-400">{showBig.meaning}</p>
@@ -246,8 +246,8 @@ const heardDifferently = (item: Item) => {
 };
 
 const Intro: React.FC<{ listening: boolean; learnName: string; nativeName: string; betaName?: string }> = ({ listening, learnName, nativeName, betaName }) => (
-    <div className="flex min-h-[420px] flex-col items-center justify-center py-8 text-center">
-        <div className="relative mb-8 flex h-36 w-36 items-center justify-center">
+    <div className="flex min-h-full flex-col items-center justify-center py-4 text-center">
+        <div className="relative mb-5 flex h-24 w-24 items-center justify-center">
             {[0, 1, 2].map(i => (
                 <motion.span
                     key={i}
@@ -256,8 +256,8 @@ const Intro: React.FC<{ listening: boolean; learnName: string; nativeName: strin
                     transition={{ duration: 3, repeat: Infinity, delay: i, ease: 'easeOut' }}
                 />
             ))}
-            <span className="relative flex h-20 w-20 items-center justify-center rounded-full bg-gradient-to-b from-gold-300 to-gold-500 text-ink-950 shadow-[0_16px_50px_-12px_rgba(255,191,0,0.8)]">
-                <Icon name="ear" size={36} strokeWidth={1.9} />
+            <span className="relative flex h-16 w-16 items-center justify-center rounded-full bg-gold-500 text-on-gold">
+                <Icon name="ear" size={30} strokeWidth={1.9} />
             </span>
         </div>
         <h2 className="font-display text-[28px] font-bold leading-tight tracking-tight text-white sm:text-4xl">
@@ -277,8 +277,8 @@ const Intro: React.FC<{ listening: boolean; learnName: string; nativeName: strin
                         { icon: 'chat' as const, title: 'You answer', body: 'Pick a reply or let Glossos say it' },
                     ].map((s, i) => (
                         <motion.div key={s.title} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 + i * 0.08 }}
-                            className="flex items-center gap-3 rounded-2xl border border-white/[0.07] bg-white/[0.025] p-3 sm:flex-col sm:items-start">
-                            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gold-500/10 text-gold-400"><Icon name={s.icon} size={18} /></span>
+                            className="flex items-center gap-3 rounded-2xl bg-raised p-4 sm:flex-col sm:items-start">
+                            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gold-500 text-on-gold"><Icon name={s.icon} size={18} /></span>
                             <span>
                                 <span className="block text-sm font-semibold text-white">{s.title}</span>
                                 <span className="block text-xs text-slate-400">{s.body}</span>
@@ -287,8 +287,8 @@ const Intro: React.FC<{ listening: boolean; learnName: string; nativeName: strin
                     ))}
                 </div>
                 {betaName && (
-                    <p className="mt-5 flex max-w-md items-start gap-2 rounded-2xl border border-gold-400/20 bg-gold-500/[0.06] px-3.5 py-2.5 text-left text-[13px] leading-snug text-gold-100">
-                        <Icon name="help" size={15} className="mt-0.5 shrink-0 text-gold-400" />
+                    <p className="mt-5 flex max-w-md items-start gap-2 rounded-2xl border border-gold-400/20 bg-gold-500/[0.06] px-3.5 py-2.5 text-left text-[13px] leading-snug text-fair">
+                        <Icon name="help" size={15} className="mt-0.5 shrink-0 text-fair" />
                         <span>
                             <span className="font-semibold">{betaName} is in beta.</span>{' '}
                             Listening does not understand spoken {betaName} well yet, so Assist will often get sentences wrong. For now, Lens, Chat and Write work better for {betaName}.
@@ -317,12 +317,12 @@ const TheirLine: React.FC<{
         <div className="flex items-center justify-between gap-2">
             <Eyebrow>{item.speaker === 'them' ? 'They said' : 'Heard'}</Eyebrow>
             {item.state === 'done' && (
-                <button type="button" onClick={onSwitch} className="flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-medium text-slate-500 transition-colors hover:bg-white/[0.05] hover:text-slate-300">
+                <button type="button" onClick={onSwitch} className="flex items-center gap-1 rounded-full px-2 py-1 text-xs font-medium text-slate-500 transition-colors hover:bg-white/[0.05] hover:text-slate-300">
                     <Icon name="swap" size={12} /> It was me
                 </button>
             )}
         </div>
-        <p className="mt-2 font-display text-xl font-semibold leading-snug text-white">{shownText(item)}</p>
+        <p className="mt-2 speech text-[22px] leading-snug text-white">{shownText(item)}</p>
         {heardDifferently(item) && <p className="mt-0.5 text-xs text-slate-500">Heard as “{item.text}”</p>}
         {item.state === 'thinking' && (
             <p className="mt-2 flex items-center gap-2 text-sm text-slate-500"><Spinner size={12} /> Translating…</p>
@@ -330,28 +330,28 @@ const TheirLine: React.FC<{
         {item.state === 'failed' && (
             <p className="mt-2 flex items-center gap-2 text-sm text-rose-300">
                 Could not translate this one.
-                <button type="button" onClick={onRetry} className="font-semibold text-gold-300 hover:text-gold-200">Try again</button>
+                <button type="button" onClick={onRetry} className="font-semibold text-fair hover:text-fair">Try again</button>
             </p>
         )}
         {item.help && (
             <>
                 <p className="mt-1.5 text-[15px] leading-relaxed text-slate-300">{item.help.translation}</p>
                 {item.help.tip && (
-                    <p className="mt-3 flex items-start gap-2 rounded-xl bg-gold-500/[0.06] px-3 py-2 text-sm text-gold-200">
+                    <p className="mt-3 flex items-start gap-2 rounded-xl bg-gold-500/[0.06] px-3 py-2 text-sm text-fair">
                         <Icon name="sparkles" size={14} className="mt-0.5 shrink-0" /> {item.help.tip}
                     </p>
                 )}
                 {item.help.replies.length > 0 && (
                     <div className="mt-4">
-                        <Eyebrow className="text-gold-400/80">You could say</Eyebrow>
+                        <Eyebrow className="text-fair/80">You could say</Eyebrow>
                         <div className="mt-2 space-y-2">
                             {item.help.replies.map((r, i) => {
                                 const key = `${item.id}-${i}`;
                                 const speaking = speakingKey === key;
                                 return (
-                                    <div key={key} className={cx('flex items-center gap-2 rounded-2xl border p-3 transition-colors', speaking ? 'border-gold-400/60 bg-gold-500/[0.12]' : 'border-gold-500/20 bg-gold-500/[0.05]')}>
+                                    <div key={key} className={cx('flex items-center gap-2 rounded-2xl border p-3 transition-colors', speaking ? 'border-gold-400 bg-ground' : 'border-transparent bg-ground')}>
                                         <div className="min-w-0 flex-1">
-                                            <p className="text-[17px] font-semibold leading-snug text-gold-100">{r.text}</p>
+                                            <p className="speech text-[19px] leading-snug text-white">{r.text}</p>
                                             <p className="mt-0.5 text-xs leading-snug text-slate-400">
                                                 {r.meaning}
                                                 {r.sounds && <span className="text-slate-500"> · sounds like “{r.sounds}”</span>}
@@ -372,13 +372,13 @@ const TheirLine: React.FC<{
 
 const MyLine: React.FC<{ item: Item; onSwitch: () => void }> = ({ item, onSwitch }) => (
     <div className="flex flex-col items-end">
-        <div className="max-w-[88%] rounded-2xl rounded-tr-md border border-gold-500/20 bg-gradient-to-br from-gold-500/[0.15] to-gold-500/[0.05] px-4 py-3">
-            <p className="text-[11px] font-semibold text-gold-300/80">You said</p>
+        <div className="max-w-[88%] rounded-2xl rounded-tr-md bg-gold-500/25 px-4 py-3">
+            <p className="text-xs font-semibold text-fair/80">You said</p>
             <p className="mt-0.5 text-[16px] font-medium text-white">{item.text}</p>
             {item.help?.translation && <p className="mt-0.5 text-sm text-slate-300">{item.help.translation}</p>}
-            {item.help?.tip && <p className="mt-2 flex items-start gap-1.5 text-sm text-gold-200"><Icon name="pen" size={14} className="mt-0.5 shrink-0 text-gold-400" /> {item.help.tip}</p>}
+            {item.help?.tip && <p className="mt-2 flex items-start gap-1.5 text-sm text-fair"><Icon name="pen" size={14} className="mt-0.5 shrink-0 text-fair" /> {item.help.tip}</p>}
         </div>
-        <button type="button" onClick={onSwitch} className="mt-1 flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-medium text-slate-500 hover:text-slate-300">
+        <button type="button" onClick={onSwitch} className="mt-1 flex items-center gap-1 rounded-full px-2 py-1 text-xs font-medium text-slate-500 hover:text-slate-300">
             <Icon name="swap" size={12} /> It was them
         </button>
     </div>

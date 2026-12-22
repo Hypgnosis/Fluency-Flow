@@ -28,7 +28,7 @@ const TeacherText: React.FC<{ text: string; learnLocale: string }> = ({ text, le
                     <button
                         key={i}
                         onClick={() => speak(m[1], learnLocale)}
-                        className="inline font-semibold text-[#3DF5A0] underline decoration-[#3DF5A0]/30 decoration-dotted underline-offset-4 hover:decoration-[#3DF5A0]"
+                        className="inline font-semibold text-good underline decoration-good/30 decoration-dotted underline-offset-4 hover:decoration-good"
                         title="Tap to hear it"
                     >
                         {m[1]}
@@ -173,20 +173,20 @@ export const LensView: React.FC<LensViewProps> = ({ savedWords, onToggleSave, ..
                     ref={viewfinder}
                     frozenImage={frozen}
                     overlay={overlayLabel && (
-                        <div className="absolute bottom-3 left-1/2 -translate-x-1/2 px-4 py-1.5 rounded-full bg-black/70 border border-[#FFBF00]/30 text-[#FFBF00] text-xs font-semibold animate-pulse" style={MONO}>
+                        <div className="absolute bottom-3 left-1/2 -translate-x-1/2 px-4 py-1.5 rounded-full bg-black/70 border border-gold-500/30 text-fair text-xs font-semibold animate-pulse" style={MONO}>
                             {overlayLabel}
                         </div>
                     )}
                 />
 
                 {/* Dialogue */}
-                <div className="space-y-3 max-w-2xl mx-auto">
+                <div className="space-y-3 max-w-[48rem] mx-auto">
                     {!inLesson && lesson.turns.length === 0 && !lesson.streamingReply && (
                         <div className="text-left">
-                            <div className="inline-block px-4 py-3 rounded-2xl rounded-bl-md bg-[#0d0d0e]/90 border border-[#3DF5A0]/[0.08] text-sm text-[#F5F5F7]">
+                            <div className="inline-block px-4 py-3 rounded-2xl rounded-bl-md bg-ink-850 border border-good/[0.08] text-sm text-white">
                                 {lesson.greeting}
                             </div>
-                            <p className="text-[11px] text-slate-600 mt-2" style={MONO}>
+                            <p className="text-xs text-slate-600 mt-2" style={MONO}>
                                 Point at something, then tap the mic to ask, or tap the shutter for just the word.
                             </p>
                         </div>
@@ -194,8 +194,8 @@ export const LensView: React.FC<LensViewProps> = ({ savedWords, onToggleSave, ..
                     {lesson.turns.map(turn => (
                         <div key={turn.id} className={turn.role === 'student' ? 'text-right' : 'text-left'}>
                             <div className={`inline-block max-w-[90%] px-4 py-3 rounded-2xl text-sm leading-relaxed border text-left ${turn.role === 'student'
-                                ? 'rounded-br-md bg-[#161616]/90 border-white/[0.08] text-[#F5F5F7]'
-                                : 'rounded-bl-md bg-[#0d0d0e]/90 border-[#3DF5A0]/[0.08] text-[#F5F5F7]'}`}>
+                                ? 'rounded-br-md bg-ink-850 border-white/[0.08] text-white'
+                                : 'rounded-bl-md bg-ink-850 border-good/[0.08] text-white'}`}>
                                 {turn.role === 'teacher'
                                     ? <TeacherText text={turn.text} learnLocale={learnLocale} />
                                     : turn.text}
@@ -204,7 +204,7 @@ export const LensView: React.FC<LensViewProps> = ({ savedWords, onToggleSave, ..
                     ))}
                     {lesson.streamingReply && (
                         <div className="text-left">
-                            <div className="inline-block max-w-[90%] px-4 py-3 rounded-2xl rounded-bl-md bg-[#0d0d0e]/90 border border-[#3DF5A0]/[0.08] text-sm leading-relaxed text-[#F5F5F7]">
+                            <div className="inline-block max-w-[90%] px-4 py-3 rounded-2xl rounded-bl-md bg-ink-850 border border-good/[0.08] text-sm leading-relaxed text-white">
                                 <TeacherText text={lesson.streamingReply} learnLocale={learnLocale} />
                                 <span className="inline-block w-0.5 h-4 ml-1 align-middle bg-current animate-blink opacity-60" />
                             </div>
@@ -212,7 +212,7 @@ export const LensView: React.FC<LensViewProps> = ({ savedWords, onToggleSave, ..
                     )}
                     {listening && (
                         <div className="text-right">
-                            <div className="inline-block max-w-[90%] px-4 py-3 rounded-2xl rounded-br-md bg-[#161616]/60 border border-dashed border-white/[0.12] text-sm text-slate-300 italic">
+                            <div className="inline-block max-w-[90%] px-4 py-3 rounded-2xl rounded-br-md bg-ink-850 border border-dashed border-white/[0.12] text-sm text-slate-300 italic">
                                 {transcript || 'Listening…'}
                             </div>
                         </div>
@@ -221,9 +221,9 @@ export const LensView: React.FC<LensViewProps> = ({ savedWords, onToggleSave, ..
 
                 {/* Vocabulary found */}
                 {(currentCard || lesson.busy === 'extracting') && (
-                    <div className="max-w-2xl mx-auto">
+                    <div className="max-w-[48rem] mx-auto">
                         <div className="flex items-center justify-between mb-2">
-                            <span className="text-[10px] uppercase tracking-[0.2em] text-slate-500 font-bold" style={MONO}>
+                            <span className="text-xs tracking-[0.2em] text-slate-500 font-bold" style={MONO}>
                                 {lesson.busy === 'extracting' && !currentCard ? 'Finding vocab…' : 'Vocab found'}
                             </span>
                             {lesson.cards.length > 1 && (
@@ -232,7 +232,7 @@ export const LensView: React.FC<LensViewProps> = ({ savedWords, onToggleSave, ..
                                         <button
                                             key={c.word + i}
                                             onClick={() => lesson.setSelectedCard(i)}
-                                            className={`w-2 h-2 rounded-full ${i === lesson.selectedCard ? 'bg-[#3DF5A0]' : 'bg-white/20 hover:bg-white/40'}`}
+                                            className={`w-2 h-2 rounded-full ${i === lesson.selectedCard ? 'bg-good' : 'bg-white/20 hover:bg-white/40'}`}
                                             aria-label={`Show card ${i + 1}: ${c.word}`}
                                         />
                                     ))}
@@ -268,7 +268,7 @@ export const LensView: React.FC<LensViewProps> = ({ savedWords, onToggleSave, ..
                         <button onClick={cancelListening} className="px-4 py-2.5 rounded-full bg-white/[0.04] border border-white/[0.08] text-slate-300 text-sm font-semibold hover:bg-white/[0.08]" style={MONO}>
                             Cancel
                         </button>
-                        <button onClick={sendSpeech} className="px-6 py-2.5 rounded-full bg-[#3DF5A0]/15 border border-[#3DF5A0]/40 text-[#3DF5A0] text-sm font-bold hover:bg-[#3DF5A0]/25" style={MONO}>
+                        <button onClick={sendSpeech} className="min-h-11 px-5 rounded-full bg-gold-500 hover:bg-gold-600 text-on-gold text-[15px] font-semibold" style={MONO}>
                             Send
                         </button>
                     </div>
@@ -279,7 +279,7 @@ export const LensView: React.FC<LensViewProps> = ({ savedWords, onToggleSave, ..
                         </button>
                     </div>
                 ) : (
-                    <div className="flex items-center gap-2 sm:gap-3 max-w-2xl mx-auto">
+                    <div className="flex items-center gap-2 sm:gap-3 max-w-[48rem] mx-auto">
                         {/* Upload photo */}
                         {!inLesson && (
                             <>
@@ -298,22 +298,22 @@ export const LensView: React.FC<LensViewProps> = ({ savedWords, onToggleSave, ..
                                     value={draft}
                                     onChange={e => setDraft(e.target.value)}
                                     placeholder={inLesson ? 'Ask a follow-up…' : 'Ask about what you see (or leave empty)…'}
-                                    className="flex-1 min-w-0 bg-black/30 border border-white/[0.08] rounded-full px-4 py-2.5 text-sm text-[#F5F5F7] placeholder:text-slate-600 focus:outline-none focus:ring-1 focus:ring-[#3DF5A0]/40"
+                                    className="flex-1 min-w-0 bg-white/[0.06] border border-white/[0.08] rounded-full px-4 py-2.5 text-sm text-white placeholder:text-slate-600 focus:outline-none focus:ring-1 focus:ring-good/40"
                                 />
-                                <button type="submit" className="px-4 py-2.5 rounded-full bg-[#3DF5A0]/15 border border-[#3DF5A0]/40 text-[#3DF5A0] text-sm font-bold" style={MONO}>
+                                <button type="submit" className="min-h-11 px-5 rounded-full bg-gold-500 hover:bg-gold-600 text-on-gold text-[15px] font-semibold" style={MONO}>
                                     Ask
                                 </button>
                             </form>
                         ) : (
                             <div className="flex-1 flex items-center justify-center gap-4">
                                 {!inLesson && (
-                                    <button onClick={shutter} className="w-12 h-12 rounded-full border-2 border-[#F5F5F7]/70 flex items-center justify-center hover:border-white" title="Just teach me the word" aria-label="Take photo and get the word">
-                                        <span className="w-9 h-9 rounded-full bg-[#F5F5F7]/90" />
+                                    <button onClick={shutter} className="w-12 h-12 rounded-full border-2 border-white/70 flex items-center justify-center hover:border-white" title="Just teach me the word" aria-label="Take photo and get the word">
+                                        <span className="w-9 h-9 rounded-full bg-white/90" />
                                     </button>
                                 )}
                                 <button
                                     onClick={startListening}
-                                    className="w-14 h-14 rounded-full bg-gradient-to-br from-[#FFBF00]/90 to-[#FFBF00]/60 text-black flex items-center justify-center shadow-lg shadow-[#FFBF00]/20 hover:scale-105 transition-transform"
+                                    className="w-14 h-14 rounded-full bg-gold-500 text-on-gold flex items-center justify-center hover:scale-105 transition-transform"
                                     title={inLesson ? 'Ask a follow-up' : 'Ask about this'}
                                     aria-label={inLesson ? 'Ask a follow-up' : 'Ask about this'}
                                 >

@@ -37,7 +37,7 @@ export const MinutesMeter: React.FC<{ status: BillingStatus }> = ({ status }) =>
             </div>
             <div className="mt-2.5 h-2 overflow-hidden rounded-full bg-white/[0.06]">
                 <div
-                    className={cx('h-full rounded-full transition-[width] duration-700', low ? 'bg-rose-400' : 'bg-gradient-to-r from-gold-500 to-gold-300')}
+                    className={cx('h-full rounded-full transition-[width] duration-700', low ? 'bg-rose-400' : 'bg-gold-500')}
                     style={{ width: `${Math.max(share * 100, share > 0 ? 3 : 0)}%` }}
                 />
             </div>
@@ -134,14 +134,14 @@ export const PlansSheet: React.FC<{
             title={reason ? REASON_TITLE[reason.reason] : 'Plans'}
             subtitle="1 AI minute = 1 minute talking with your tutor"
             footer={
-                <p className="text-center text-[11px] leading-relaxed text-slate-500">
+                <p className="text-center text-xs leading-relaxed text-slate-500">
                     Prices in MXN, IVA included. Subscriptions renew until you cancel; paying once (card or OXXO) does not renew. Payments by Stripe: Glossos never sees your card.
                 </p>
             }
         >
             <div className="space-y-5">
                 {reason?.message && (
-                    <div className="rounded-2xl border border-gold-400/25 bg-gold-500/[0.08] p-4 text-sm text-gold-100">
+                    <div className="rounded-2xl border border-gold-400/25 bg-gold-500/[0.08] p-4 text-sm text-fair">
                         {reason.message}
                     </div>
                 )}
@@ -149,7 +149,7 @@ export const PlansSheet: React.FC<{
                 {status && (
                     <div className="rounded-2xl border border-white/[0.08] bg-white/[0.03] p-4">
                         <div className="mb-3 flex items-center justify-between">
-                            <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">Your minutes</span>
+                            <span className="text-xs font-semibold text-slate-500">Your minutes</span>
                             <Badge tone={status.plan === 'free' ? 'slate' : 'gold'}>{PLANS[status.plan].name}</Badge>
                         </div>
                         <MinutesMeter status={status} />
@@ -167,7 +167,7 @@ export const PlansSheet: React.FC<{
 
                 {status?.owner && (
                     <div className="rounded-2xl border border-mint-400/20 bg-mint-400/[0.05] p-4">
-                        <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-mint-300">Business</p>
+                        <p className="mb-2 text-xs font-semibold text-mint-300">Business</p>
                         <OwnerReport />
                     </div>
                 )}
@@ -211,7 +211,7 @@ export const PlansSheet: React.FC<{
                                             {mxn(monthlyEquivalent(id, interval))}
                                             <span className="text-xs font-medium text-slate-400"> /mo</span>
                                         </div>
-                                        <div className="text-[11px] text-slate-500">
+                                        <div className="text-xs text-slate-500">
                                             {interval === 'year' ? `${mxn(plan.price!.year)} MXN a year` : 'MXN, billed monthly'}
                                         </div>
                                     </div>
@@ -219,7 +219,7 @@ export const PlansSheet: React.FC<{
                                 <ul className="mt-3 space-y-1.5">
                                     {plan.features.map(f => (
                                         <li key={f} className="flex items-start gap-2 text-sm text-slate-300">
-                                            <Icon name="check" size={15} className="mt-0.5 shrink-0 text-gold-400" />
+                                            <Icon name="check" size={15} className="mt-0.5 shrink-0 text-fair" />
                                             <span>{f}</span>
                                         </li>
                                     ))}
@@ -245,21 +245,21 @@ export const PlansSheet: React.FC<{
                                                 {!ready ? 'Opening soon' : isCurrent ? 'Renew automatically by card' : `Choose ${plan.name}`}
                                             </Button>
                                             {ready && startsLater && (
-                                                <p className="text-center text-[11px] text-slate-500">Your card is first charged on {date(paidUntil)}, when your current plan ends.</p>
+                                                <p className="text-center text-xs text-slate-500">Your card is first charged on {date(paidUntil)}, when your current plan ends.</p>
                                             )}
                                             {ready && (
                                                 <button
                                                     type="button"
                                                     disabled={blocked}
                                                     onClick={() => run(`${id}-once`, () => startCheckout(id, interval, true))}
-                                                    className="flex w-full items-center justify-center gap-1.5 rounded-xl py-2 text-sm font-semibold text-gold-300 transition-colors hover:bg-white/[0.04] hover:text-gold-200 disabled:opacity-40"
+                                                    className="flex w-full items-center justify-center gap-1.5 rounded-xl py-2 text-sm font-semibold text-fair transition-colors hover:bg-white/[0.04] hover:text-fair disabled:opacity-40"
                                                 >
                                                     {busy === `${id}-once` ? <Spinner /> : <Icon name="sparkles" size={14} />}
                                                     {isCurrent ? `Add ${length} · card or OXXO` : `Pay once for ${length} · card or OXXO cash`}
                                                 </button>
                                             )}
                                             {ready && pass && !isCurrent && (
-                                                <p className="text-center text-[11px] text-slate-500">Paying once for {plan.name} starts today and replaces your {PLANS[pass.plan].name} time.</p>
+                                                <p className="text-center text-xs text-slate-500">Paying once for {plan.name} starts today and replaces your {PLANS[pass.plan].name} time.</p>
                                             )}
                                         </>
                                     )}
@@ -298,13 +298,13 @@ export const MinutesChip: React.FC<{ status: BillingStatus | null; onClick: () =
             onClick={onClick}
             aria-label={unlimited ? 'Plans' : `${formatMinutes(status.minutesLeft)} of AI time left. See plans`}
             className={cx(
-                'flex h-9 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-400/70',
+                'flex h-10 items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-400/70',
                 out ? 'border-rose-400/40 bg-rose-500/10 text-rose-200 hover:bg-rose-500/20'
                     : 'border-white/[0.08] bg-white/[0.04] text-slate-200 hover:bg-white/[0.08]',
             )}
             style={{ fontVariantNumeric: 'tabular-nums' }}
         >
-            <Icon name="bolt" size={14} className={out ? 'text-rose-300' : 'text-gold-400'} />
+            <Icon name="bolt" size={14} className={out ? 'text-rose-300' : 'text-fair'} />
             {unlimited ? (compact ? '∞' : 'Unlimited') : out ? (compact ? 'Upgrade' : '0 min · Upgrade') : formatMinutes(status.minutesLeft)}
         </button>
     );

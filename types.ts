@@ -9,6 +9,8 @@ export interface TranscriptionEntry {
   timestamp?: number;
   sceneImageUrl?: string;          // Nano Banana Pro generated scene image
   isGeneratingImage?: boolean;      // Loading state for image generation
+  /** A line about the conversation (such as asking for help), not something said. */
+  isNote?: boolean;
   attachment?: import('./services/tutorSkills/types').SkillAttachment; // Shown by a Tutor Skill
 }
 

@@ -5,7 +5,7 @@ import {
 import { webGpuStatus } from '../../services/onDevice/runtime';
 import { useOnDeviceStatus } from './useOnDevice';
 
-const MONO = { fontFamily: "'IBM Plex Mono', monospace" };
+const MONO: React.CSSProperties = { fontVariantNumeric: 'tabular-nums' };
 type Agg = 'median' | 'avg' | 'min' | 'max';
 
 const pick = (s: ValueSeries, agg: Agg) => s[agg];
@@ -55,7 +55,7 @@ export const BenchmarkPanel: React.FC<{ onBack?: () => void }> = ({ onBack }) =>
     const number = (value: number, digits = 1) => (Number.isFinite(value) && value > 0 ? value.toFixed(digits) : '—');
 
     return (
-        <div className="p-4 sm:p-6 max-w-2xl mx-auto space-y-4">
+        <div className="page-body space-y-4">
             <div className="flex items-center justify-between">
                 <h2 className="text-white text-lg font-bold">Benchmark</h2>
                 {onBack && <button onClick={onBack} className="text-xs text-slate-500 hover:text-slate-300" style={MONO}>← Models</button>}
@@ -63,29 +63,29 @@ export const BenchmarkPanel: React.FC<{ onBack?: () => void }> = ({ onBack }) =>
             {!ready ? (
                 <p className="text-slate-500 text-sm">Load an on-device model first, then measure how fast it runs on this device.</p>
             ) : (
-                <div className="rounded-2xl border border-white/[0.08] bg-[#0d0d0e]/95 p-4 space-y-3">
+                <div className="rounded-2xl border border-white/[0.08] bg-ink-850 p-4 space-y-3">
                     <div className="grid grid-cols-3 gap-3 text-xs text-slate-400" style={MONO}>
                         <label>Runs
                             <input type="number" min={1} max={10} value={runs} onChange={e => setRuns(Math.min(10, Math.max(1, Number(e.target.value))))}
-                                className="mt-1 w-full bg-black/30 border border-white/[0.08] rounded-lg px-2 py-1.5 text-slate-200" />
+                                className="mt-1 w-full bg-white/[0.06] border border-white/[0.08] rounded-lg px-2 py-1.5 text-slate-200" />
                         </label>
                         <label>Prompt tokens
                             <input type="number" min={16} max={4096} step={16} value={prefill} onChange={e => setPrefill(Math.min(4096, Math.max(16, Number(e.target.value))))}
-                                className="mt-1 w-full bg-black/30 border border-white/[0.08] rounded-lg px-2 py-1.5 text-slate-200" />
+                                className="mt-1 w-full bg-white/[0.06] border border-white/[0.08] rounded-lg px-2 py-1.5 text-slate-200" />
                         </label>
                         <label>Output tokens
                             <input type="number" min={16} max={1024} step={16} value={decode} onChange={e => setDecode(Math.min(1024, Math.max(16, Number(e.target.value))))}
-                                className="mt-1 w-full bg-black/30 border border-white/[0.08] rounded-lg px-2 py-1.5 text-slate-200" />
+                                className="mt-1 w-full bg-white/[0.06] border border-white/[0.08] rounded-lg px-2 py-1.5 text-slate-200" />
                         </label>
                     </div>
                     <div className="flex items-center gap-3">
                         {running ? (
                             <>
-                                <span className="text-[#FFBF00] text-xs animate-pulse" style={MONO}>{running}</span>
+                                <span className="text-fair text-xs animate-pulse" style={MONO}>{running}</span>
                                 <button onClick={() => abort.current?.abort()} className="ml-auto text-xs text-slate-400 hover:text-white" style={MONO}>Stop</button>
                             </>
                         ) : (
-                            <button onClick={start} className="px-4 py-2 rounded-full bg-[#3DF5A0]/15 border border-[#3DF5A0]/40 text-[#3DF5A0] text-xs font-bold" style={MONO}>
+                            <button onClick={start} className="min-h-11 px-5 rounded-full bg-gold-500 hover:bg-gold-600 text-on-gold text-[15px] font-semibold" style={MONO}>
                                 Run benchmark
                             </button>
                         )}
@@ -96,7 +96,7 @@ export const BenchmarkPanel: React.FC<{ onBack?: () => void }> = ({ onBack }) =>
 
             {results.length > 0 && (
                 <div className="space-y-2">
-                    <div className="flex items-center justify-between text-[11px] text-slate-500" style={MONO}>
+                    <div className="flex items-center justify-between text-xs text-slate-500" style={MONO}>
                         <span>Show:{' '}
                             {(['median', 'avg', 'min', 'max'] as Agg[]).map(a => (
                                 <button key={a} onClick={() => setAgg(a)} className={`ml-1 px-2 py-0.5 rounded-full ${agg === a ? 'bg-white/[0.08] text-slate-200' : 'hover:text-slate-300'}`}>{a}</button>
@@ -119,13 +119,13 @@ export const BenchmarkPanel: React.FC<{ onBack?: () => void }> = ({ onBack }) =>
                                     ['First token', `${number(pick(r.stats.ttftMs, agg), 0)} ms`],
                                     ['Load', r.initMs ? `${(r.initMs / 1000).toFixed(1)} s` : '—'],
                                 ].map(([label, value]) => (
-                                    <div key={label} className="rounded-xl bg-black/30 py-2">
-                                        <div className="text-[#3DF5A0] text-sm font-semibold">{value}</div>
-                                        <div className="text-[10px] text-slate-500 uppercase tracking-wider">{label}</div>
+                                    <div key={label} className="rounded-xl bg-white/[0.06] py-2">
+                                        <div className="text-good text-sm font-semibold">{value}</div>
+                                        <div className="text-xs text-slate-500 ">{label}</div>
                                     </div>
                                 ))}
                             </div>
-                            {r.adapter && <p className="text-[10px] text-slate-600 mt-2" style={MONO}>{r.adapter} · prompt ≈{r.prefillTarget} / output ≤{r.decodeTarget} tokens</p>}
+                            {r.adapter && <p className="text-xs text-slate-600 mt-2" style={MONO}>{r.adapter} · prompt ≈{r.prefillTarget} / output ≤{r.decodeTarget} tokens</p>}
                         </div>
                     ))}
                 </div>

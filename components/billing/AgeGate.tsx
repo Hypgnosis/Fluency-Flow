@@ -30,7 +30,7 @@ export const AgeGate: React.FC<{ open: boolean; onDone: () => void; onSignOut: (
         <AnimatePresence>
             {open && (
                 <motion.div
-                    className="fixed inset-0 z-[60] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+                    className="fixed inset-0 z-[60] flex items-center justify-center bg-black/75 p-4"
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
                     exit={{ opacity: 0 }}
@@ -39,12 +39,12 @@ export const AgeGate: React.FC<{ open: boolean; onDone: () => void; onSignOut: (
                         role="dialog"
                         aria-modal="true"
                         aria-labelledby="age-title"
-                        className="relative w-full max-w-[400px] overflow-hidden rounded-[28px] border border-white/[0.08] bg-ink-900/95 p-7 shadow-[0_40px_120px_-40px_rgba(0,0,0,0.9)]"
+                        className="relative w-full max-w-[400px] overflow-hidden rounded-[28px] border border-white/[0.08] bg-ink-900/95 p-7"
                         initial={{ y: 16, scale: 0.98 }}
                         animate={{ y: 0, scale: 1 }}
                     >
                         <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-gold-400/60 to-transparent" />
-                        <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gold-500/10 text-gold-400">
+                        <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gold-500/10 text-fair">
                             <Icon name="lock" size={20} />
                         </span>
                         {under ? (

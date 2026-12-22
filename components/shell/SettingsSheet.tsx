@@ -17,7 +17,7 @@ const Section: React.FC<{ title: string; hint?: string; children: React.ReactNod
     <section className="mb-8 last:mb-2">
         <div className="mb-3 flex items-baseline justify-between gap-3">
             <Eyebrow>{title}</Eyebrow>
-            {hint && <span className="text-[11px] text-slate-500">{hint}</span>}
+            {hint && <span className="text-xs text-slate-500">{hint}</span>}
         </div>
         {children}
     </section>
@@ -35,7 +35,7 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({ open, onClose, loc
     return (
         <Sheet open={open} onClose={onClose} title="Learning settings" subtitle="Applies to Talk, Lens, Chat, Write and Scribe.">
             {locked && (
-                <div className="mb-6 flex items-start gap-3 rounded-2xl border border-gold-500/25 bg-gold-500/[0.07] px-4 py-3 text-sm text-gold-200">
+                <div className="mb-6 flex items-start gap-3 rounded-2xl border border-gold-500/25 bg-gold-500/[0.07] px-4 py-3 text-sm text-fair">
                     <Icon name="lock" size={18} className="mt-0.5 shrink-0" />
                     <span>You're in a conversation. End it to change your languages, level or voice.</span>
                 </div>
@@ -47,7 +47,7 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({ open, onClose, loc
                     value={langTab}
                     onChange={setLangTab}
                     options={[
-                        { value: 'learn', label: <>Learning · <span className="text-gold-300">{learn.native}</span></> },
+                        { value: 'learn', label: <>Learning · <span className="text-fair">{learn.native}</span></> },
                         { value: 'native', label: <>I speak · <span className="text-slate-200">{native.native}</span></> },
                     ]}
                 />

@@ -5,14 +5,14 @@ import { localeFor } from '../../services/languages';
 
 const Chip: React.FC<{ tone: 'amber' | 'green' | 'slate'; label: string; children: React.ReactNode }> = ({ tone, label, children }) => {
     const tones = {
-        amber: 'border-gold-500/25 bg-gold-500/[0.06] text-gold-300',
-        green: 'border-[#3DF5A0]/25 bg-[#3DF5A0]/[0.06] text-[#3DF5A0]',
+        amber: 'border-gold-500/25 bg-gold-500/[0.06] text-fair',
+        green: 'border-good/25 bg-good/[0.06] text-good',
         slate: 'border-white/[0.08] bg-white/[0.03] text-slate-300',
     };
     return (
         <div className={`inline-flex flex-col gap-1 max-w-[88%] sm:max-w-[75%] px-4 py-2.5 rounded-2xl border ${tones[tone]}`}>
-            <span className="text-[11px] font-semibold opacity-80">{label}</span>
-            <div className="text-sm text-[#F5F5F7]">{children}</div>
+            <span className="text-xs font-semibold opacity-80">{label}</span>
+            <div className="text-sm text-white">{children}</div>
         </div>
     );
 };
@@ -26,7 +26,7 @@ export const SkillAttachmentView: React.FC<{ attachment: SkillAttachment; learnL
                 <Chip tone="amber" label={`Correction · ${attachment.category.charAt(0).toUpperCase()}${attachment.category.slice(1)}`}>
                     <span className="line-through text-slate-500">{attachment.incorrect}</span>
                     <span className="mx-2 text-slate-500">→</span>
-                    <span className="font-semibold text-[#3DF5A0]">{attachment.correct}</span>
+                    <span className="font-semibold text-good">{attachment.correct}</span>
                     {attachment.explanation && <p className="text-xs text-slate-400 mt-1">{attachment.explanation}</p>}
                 </Chip>
             );
@@ -58,12 +58,12 @@ export const SkillAttachmentView: React.FC<{ attachment: SkillAttachment; learnL
                         {attachment.rows.map((row, i) => (
                             <li key={i} className="flex items-center gap-2">
                                 <SpeakerButton text={row.target} locale={learnLocale} label={`Play ${row.target}`} small />
-                                <span className="text-[#3DF5A0] font-semibold">{row.target}</span>
+                                <span className="text-good font-semibold">{row.target}</span>
                                 <span className="text-slate-500 text-sm">— {row.native}</span>
                             </li>
                         ))}
                     </ul>
-                    {attachment.tip && <p className="text-xs text-slate-400 mt-3 border-t border-white/[0.05] pt-2">💡 {attachment.tip}</p>}
+                    {attachment.tip && <p className="text-xs text-slate-400 mt-3 border-t border-white/[0.05] pt-2">{attachment.tip}</p>}
                 </div>
             );
         case 'wiki':
