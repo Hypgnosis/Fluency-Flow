@@ -31,6 +31,22 @@ export function getLanguageInfo(name: string): LanguageInfo {
     return LANGUAGE_INFO[name.trim().toLowerCase()] ?? { locale: 'en-US', code: 'en', speechSupported: false };
 }
 
+/** Gemini Live names a few languages differently, and does not list Yucatec Mayan at all. */
+const LIVE_CODES: Record<string, string | undefined> = { zh: 'zh-Hans', pt: 'pt-BR', yua: undefined };
+
+/** Language code for a Gemini Live session, or undefined if Gemini has to work it out by itself. */
+export function liveLanguageCode(name: string): string | undefined {
+    const info = LANGUAGE_INFO[name.trim().toLowerCase()];
+    if (!info) return undefined;
+    return info.code in LIVE_CODES ? LIVE_CODES[info.code] : info.code;
+}
+
+/** The languages a learner may speak in a session. Empty if any of them cannot be named to Gemini. */
+export function spokenLanguageCodes(learning: string, native: string): string[] {
+    const codes = [...new Set([learning, native])].map(liveLanguageCode);
+    return codes.every((c): c is string => !!c) ? codes : [];
+}
+
 export function localeFor(name: string): string {
     return getLanguageInfo(name).locale;
 }

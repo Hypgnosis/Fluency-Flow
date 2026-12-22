@@ -1,33 +1,26 @@
-import React, { useState, useRef, useCallback, useEffect, Suspense, lazy } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import React, { useState, useRef, useCallback, useEffect } from 'react';
+import { MicResampler } from '../utils/micResampler';
 import { startLiveSession, createBlob, prefetchLiveConnection, kickoffPrompt } from '../services/geminiService';
 import { decode, decodeAudioData, encodeWAV } from '../utils/audioUtils';
 import { TranscriptionEntry } from '../types';
 import { upsertEntry } from '../utils/transcript';
-import PronunciationScoreCircle from './PronunciationScoreCircle';
 import { useAuth } from './AuthModal';
 import { saveSession, loadUserContext, parseProfileMistakes } from '../services/sessionManager';
-import { PronunciationAnalysisCard } from './PhoneticFeedback';
-import { AudioComparisonPlayer } from './AudioComparisonPlayer';
 import { createMockPhoneticAnalysis } from '../services/phoneticAnalysis';
-import { shouldGenerateImage, generateSceneImage } from '../services/imageGenerationService';
-import { SceneImage, SceneImageSkeleton } from './SceneImage';
+import { pickScene, type SceneId } from '../services/imageGenerationService';
 import { useMobileResilience, resumeAudioContextsIfSuspended } from '../hooks/useMobileResilience';
 import { useWebSocketSession, MAX_RECONNECT_ATTEMPTS } from '../hooks/useWebSocketSession';
 import { glossosLog, glossosWarn, glossosError, mobileLog } from '../utils/debugLog';
-import { SkillAttachmentView } from './skills/SkillAttachmentView';
 import {
     buildFunctionDeclarations, buildSkillsInstruction, enabledSkills, executeToolCalls, newReviewMemory, runTurnReview,
 } from '../services/tutorSkills/registry';
 import { defaultSkillServices, describeAttachment } from '../services/tutorSkills/services';
 import type { LiveFunctionCall, SkillAttachment, SkillContext, TutorSkill } from '../services/tutorSkills/types';
-import { LEVELS, languageMeta, voiceLabel, useLearningSettings } from './shell/LearningSettings';
+import { useLearningSettings } from './shell/LearningSettings';
+import { PLACES, type Place } from './shell/places';
 import { useShell } from './shell/shellContext';
-import { Icon } from './ui/Icon';
-import { Badge, Button, cx } from './ui/primitives';
-import { LogoMark } from './ui/Logo';
-
-const GlossosOrb = lazy(() => import('./GlossosOrb'));
+import { SessionView } from './SessionView';
+import { TalkHome } from './TalkHome';
 
 type ConnectionState = 'IDLE' | 'CONNECTING' | 'CONNECTED' | 'DISCONNECTED' | 'ERROR';
 
@@ -50,10 +43,14 @@ const Conversation: React.FC = () => {
     const [transcriptionLog, setTranscriptionLog] = useState<TranscriptionEntry[]>([]);
     const [error, setError] = useState<string | null>(null);
     const [volume, setVolume] = useState<number>(0);
+    const [tutorSpeaking, setTutorSpeaking] = useState(false);
+    const [place, setPlace] = useState<Place>(PLACES[0]);
     const [sessionStartTime, setSessionStartTime] = useState<number>(0);
 
     // Tutor Skills (port of Google AI Edge Gallery's Agent Skills onto Live API function calling)
     const activeSkillsRef = useRef<{ skills: TutorSkill[]; ctx: SkillContext } | null>(null);
+    /** The place already pictured, so it is not shown twice in a row. */
+    const lastSceneRef = useRef<SceneId | null>(null);
     const reviewMemoryRef = useRef(newReviewMemory());
     const profileMistakesRef = useRef<{ incorrect: string; correct: string }[]>([]);
     // Timestamped trace of the session start-up and turns (dev builds only; stripped in production).
@@ -93,23 +90,12 @@ const Conversation: React.FC = () => {
     const currentInputTranscriptionRef = useRef({ id: -1, text: '' });
     const currentOutputTranscriptionRef = useRef({ id: -1, text: '' });
     const currentAudioChunksRef = useRef<Float32Array[]>([]);
-    const logContainerRef = useRef<HTMLDivElement>(null);
     const latestTranscriptionLogRef = useRef<TranscriptionEntry[]>([]);
     const sessionStartTimeRef = useRef<number>(0);
     const isSavingRef = useRef<boolean>(false);
     const playbackAudioRef = useRef<HTMLAudioElement | null>(null);
 
-    // Auto-scroll to bottom
-    useEffect(() => {
-        latestTranscriptionLogRef.current = transcriptionLog;
-        if (logContainerRef.current) {
-            const scrollOptions: ScrollToOptions = {
-                top: logContainerRef.current.scrollHeight,
-                behavior: 'smooth'
-            };
-            logContainerRef.current.scrollTo(scrollOptions);
-        }
-    }, [transcriptionLog]);
+    useEffect(() => { latestTranscriptionLogRef.current = transcriptionLog; }, [transcriptionLog]);
 
     // Warm up the slow parts of starting a conversation as soon as the Talk page opens.
     const userContextCacheRef = useRef<{ uid: string; value: Promise<string> } | null>(null);
@@ -139,15 +125,14 @@ const Conversation: React.FC = () => {
         addDebugLog,
     });
 
-    const cleanupResources = useCallback(() => {
-        // Use ref instead of state to avoid stale closure — state captured
-        // by useCallback would be outdated if transcriptionLog changed
+    /** Recordings stay playable after a conversation ends; they are freed when its transcript goes. */
+    const releaseRecordings = useCallback(() => {
         latestTranscriptionLogRef.current.forEach(entry => {
-            if (entry.audioUrl) {
-                URL.revokeObjectURL(entry.audioUrl);
-            }
+            if (entry.audioUrl) URL.revokeObjectURL(entry.audioUrl);
         });
+    }, []);
 
+    const cleanupResources = useCallback(() => {
         // Stop any playback audio
         if (playbackAudioRef.current) {
             playbackAudioRef.current.pause();
@@ -194,6 +179,7 @@ const Conversation: React.FC = () => {
         outputSourcesRef.current.clear();
         nextStartTimeRef.current = 0;
         setVolume(0);
+        setTutorSpeaking(false);
 
     }, []); // No state dependencies — uses refs only
 
@@ -243,7 +229,7 @@ const Conversation: React.FC = () => {
         }
         setSessionStartTime(0);
         sessionStartTimeRef.current = 0;
-        isIntentionalStopRef.current = false;
+        // The "intentional" mark stays until the next start: the socket reports its close a moment after this.
     }, [cleanupResources, user, selectedLanguage, markIntentionalStop, loadUserContextQuickly]);
 
     // Help Me functionality
@@ -258,7 +244,8 @@ const Conversation: React.FC = () => {
                 {
                     id: newId,
                     speaker: 'You',
-                    text: 'Asked for help',
+                    text: 'You asked for help',
+                    isNote: true,
                     isFinal: true,
                     timestamp: Date.now()
                 }
@@ -271,44 +258,16 @@ const Conversation: React.FC = () => {
         }
     }, [addDebugLog, proficiencyLevel, selectedLanguage, nativeLanguage]);
 
-    // Nano Banana Pro Scene Image Generation
-    const handleGenerateSceneImage = useCallback(async (entryId: number, tutorText: string) => {
+    // When the tutor names a place, show its picture from the library (instant, free).
+    const showScene = useCallback((entryId: number, tutorText: string) => {
         if (!sceneImagesEnabled) return;
-        if (!shouldGenerateImage(tutorText)) return;
-
-        // Mark entry as generating
-        setTranscriptionLog(prev =>
-            prev.map(entry =>
-                entry.id === entryId
-                    ? { ...entry, isGeneratingImage: true }
-                    : entry
-            )
-        );
-
-        try {
-            const result = await generateSceneImage(tutorText, selectedLanguage);
-            setTranscriptionLog(prev =>
-                prev.map(entry =>
-                    entry.id === entryId
-                        ? {
-                            ...entry,
-                            sceneImageUrl: result.imageDataUrl,
-                            isGeneratingImage: false,
-                        }
-                        : entry
-                )
-            );
-        } catch (err) {
-            console.error('Scene image generation failed:', err);
-            setTranscriptionLog(prev =>
-                prev.map(entry =>
-                    entry.id === entryId
-                        ? { ...entry, isGeneratingImage: false }
-                        : entry
-                )
-            );
-        }
-    }, [sceneImagesEnabled, selectedLanguage]);
+        const scene = pickScene(tutorText, lastSceneRef.current);
+        if (!scene) return;
+        lastSceneRef.current = scene.id;
+        setTranscriptionLog(prev => prev.map(entry =>
+            entry.id === entryId ? { ...entry, sceneImageUrl: scene.src, sceneImageAlt: scene.alt } : entry
+        ));
+    }, [sceneImagesEnabled]);
 
     /** Adds what a skill showed (mistake noted, word saved, card...) to the conversation. */
     const appendAttachments = useCallback((attachments: SkillAttachment[]) => {
@@ -446,11 +405,11 @@ const Conversation: React.FC = () => {
                         })
                     );
 
-                    // Trigger Nano Banana Pro scene image generation for tutor messages
+                    // Show a picture when the tutor names a new place
                     const outputText = currentOutputTranscriptionRef.current.text;
                     const outputEntryId = currentOutputTranscriptionRef.current.id;
                     if (outputText && outputEntryId !== -1) {
-                        handleGenerateSceneImage(outputEntryId, outputText);
+                        showScene(outputEntryId, outputText);
                     }
 
                     // Tutor Skills: review the finished exchange in the background
@@ -503,11 +462,13 @@ const Conversation: React.FC = () => {
 
                                     source.onended = () => {
                                         outputSourcesRef.current.delete(source);
+                                        if (outputSourcesRef.current.size === 0) setTutorSpeaking(false);
                                     };
 
                                     source.start(nextStartTimeRef.current);
                                     nextStartTimeRef.current += audioBuffer.duration;
                                     outputSourcesRef.current.add(source);
+                                    setTutorSpeaking(true);
                                 } catch (audioErr) {
                                     glossosError('Audio playback error:', audioErr);
                                 }
@@ -521,6 +482,7 @@ const Conversation: React.FC = () => {
                     outputSourcesRef.current.forEach(source => source.stop());
                     outputSourcesRef.current.clear();
                     nextStartTimeRef.current = 0;
+                    setTutorSpeaking(false);
                     // You talked over the tutor: close its bubble so your words appear after it.
                     const cutId = currentOutputTranscriptionRef.current.id;
                     if (cutId !== -1) {
@@ -532,7 +494,7 @@ const Conversation: React.FC = () => {
         } catch (msgErr) {
             glossosError('Error handling server message:', msgErr);
         }
-    }, [addDebugLog, handleGenerateSceneImage, handleToolCall, appendAttachments]);
+    }, [addDebugLog, showScene, handleToolCall, appendAttachments]);
 
     const startConversation = async () => {
         addDebugLog('Start clicked');
@@ -549,6 +511,7 @@ const Conversation: React.FC = () => {
         // IMPORTANT: Clean up old resources FIRST (this closes old AudioContexts)
         cleanupResources();
 
+        releaseRecordings();
         setTranscriptionLog([]);
         currentInputTranscriptionRef.current = { id: -1, text: '' };
         currentOutputTranscriptionRef.current = { id: -1, text: '' };
@@ -595,12 +558,12 @@ const Conversation: React.FC = () => {
             const workletReady = inputAudioContextRef.current!.audioWorklet
                 ? inputAudioContextRef.current!.audioWorklet.addModule('/audio-processor-worklet.js').then(() => true, () => false)
                 : Promise.resolve(false);
-            const [userContext, stream] = await Promise.all([
+            const [learnerProfile, stream] = await Promise.all([
                 loadUserContextQuickly(user.uid).then(v => { addDebugLog(`Profile ready (${v.length} chars)`); return v; }),
                 navigator.mediaDevices.getUserMedia({
                     audio: {
+                        // Full quality on purpose: MicResampler does the 16 kHz conversion.
                         channelCount: 1,
-                        sampleRate: 16000,
                         // Without echo cancellation the tutor hears itself through the speakers and keeps interrupting itself.
                         echoCancellation: true,
                         noiseSuppression: true,
@@ -610,6 +573,8 @@ const Conversation: React.FC = () => {
                     throw new Error('Microphone access was blocked. Allow the microphone for this site in your browser settings, then try again.');
                 }),
             ]);
+            lastSceneRef.current = place.scene ?? null; // its picture is already beside the conversation
+            const userContext = [learnerProfile, place.prompt].filter(Boolean).join('\n\n');
             addDebugLog('Microphone acquired');
             userMediaStreamRef.current = stream;
 
@@ -619,6 +584,8 @@ const Conversation: React.FC = () => {
             addDebugLog(`AudioContexts resumed (In: ${inputAudioContextRef.current!.state}, Out: ${outputAudioContextRef.current!.state})`);
 
             mediaStreamSourceRef.current = inputAudioContextRef.current.createMediaStreamSource(stream);
+
+            const resampler = new MicResampler(inputAudioContextRef.current.sampleRate);
 
             // ─── Shared audio processing callback ───
             const processAudioChunk = (inputData: Float32Array) => {
@@ -642,7 +609,7 @@ const Conversation: React.FC = () => {
 
                 if (inputAudioContextRef.current) {
                     const currentSampleRate = inputAudioContextRef.current.sampleRate;
-                    const pcmBlob = createBlob(inputData, currentSampleRate);
+                    const pcmBlob = createBlob(inputData, currentSampleRate, resampler);
                     sessionPromiseRef.current?.then((session) => {
                         try {
                             session.sendRealtimeInput({ media: pcmBlob });
@@ -699,7 +666,7 @@ const Conversation: React.FC = () => {
             // ─── Tutor Skills: declare the enabled tools for this session ───
             const skills = enabledSkills(skillPrefs);
             reviewMemoryRef.current = newReviewMemory();
-            profileMistakesRef.current = parseProfileMistakes(userContext || '');
+            profileMistakesRef.current = parseProfileMistakes(learnerProfile || '');
             activeSkillsRef.current = {
                 skills,
                 ctx: { nativeLanguage, learnLanguage: selectedLanguage, level: proficiencyLevel, services: defaultSkillServices },
@@ -721,12 +688,14 @@ const Conversation: React.FC = () => {
                 outputSourcesRef,
                 nextStartTimeRef,
                 onFinalDisconnect: (eventCode: number) => {
+                    // You ended it yourself: stopConversation has already saved and cleaned up.
+                    if (isIntentionalStopRef.current) return;
                     if (eventCode !== 1000 && reconnectAttemptsRef.current >= MAX_RECONNECT_ATTEMPTS) {
                         setError('Connection lost. Please restart the session.');
                     }
 
                     // Save on abnormal disconnects (stopConversation handles intentional saves)
-                    if (!isIntentionalStopRef.current && !isSavingRef.current && user && latestTranscriptionLogRef.current.length > 0 && sessionStartTimeRef.current > 0) {
+                    if (!isSavingRef.current && user && latestTranscriptionLogRef.current.length > 0 && sessionStartTimeRef.current > 0) {
                         glossosLog('Abnormal disconnect — saving session from onClose');
                         isSavingRef.current = true;
                         const duration = Math.floor((Date.now() - sessionStartTimeRef.current) / 1000);
@@ -734,7 +703,7 @@ const Conversation: React.FC = () => {
                             .catch(glossosError)
                             .finally(() => { isSavingRef.current = false; });
                     } else {
-                        glossosLog(`onClose: skipping save (intentional=${isIntentionalStopRef.current}, saving=${isSavingRef.current})`);
+                        glossosLog(`onClose: skipping save (saving=${isSavingRef.current})`);
                     }
 
                     setConnectionState('DISCONNECTED');
@@ -745,6 +714,8 @@ const Conversation: React.FC = () => {
                 },
             });
 
+            isIntentionalStopRef.current = false;
+            reconnectAttemptsRef.current = 0;
             sessionPromiseRef.current = startLiveSession({
                 onOpen: () => {
                     addDebugLog('WebSocket OPEN');
@@ -788,10 +759,17 @@ const Conversation: React.FC = () => {
             }, selectedLanguage, userContext, proficiencyLevel, nativeLanguage, selectedVoice, tools);
 
             // Handle session promise for audio sending
-            sessionPromiseRef.current.then(() => {
+            const opening = sessionPromiseRef.current;
+            opening.then(() => {
                 addDebugLog('Session Promise Resolved');
             }).catch((err) => {
                 addDebugLog(`Session Promise Rejected: ${err.message}`);
+                // Never opened (signed out, out of minutes, no network): say so instead of waiting on "Connecting".
+                if (sessionPromiseRef.current !== opening) return;
+                sessionPromiseRef.current = null;
+                setError(prev => prev ?? `Could not start the conversation. ${err.message}`);
+                setConnectionState('ERROR');
+                cleanupResources();
             });
 
         } catch (err) {
@@ -807,6 +785,7 @@ const Conversation: React.FC = () => {
     // Cleanup on unmount ONLY
     useEffect(() => {
         return () => {
+            releaseRecordings();
             // Directly clean up resources using refs to avoid dependency on closures/state
             if (sessionPromiseRef.current) {
                 sessionPromiseRef.current.then(session => session.close()).catch(console.error);
@@ -851,323 +830,45 @@ const Conversation: React.FC = () => {
         audio.play().catch(console.error);
     }, []);
 
-    const empty = transcriptionLog.length === 0;
-    const learn = languageMeta(selectedLanguage);
-    const betaLanguage = [learn, languageMeta(nativeLanguage)].find(l => l.beta);
-    const levelLabel = LEVELS.find(l => l.id === proficiencyLevel)?.label ?? proficiencyLevel;
-    const skillNames = new Set(enabledSkills(skillPrefs).map(s => s.name));
-    const perks = [
-        skillNames.has('log_mistake') && 'Remembers your mistakes',
-        skillNames.has('save_vocabulary') && 'Saves new words',
-        skillNames.has('show_card') && 'Phrase cards',
-        skillNames.has('lookup_wikipedia') && 'Looks things up',
-        sceneImagesEnabled && 'Paints the scene',
-    ].filter(Boolean) as string[];
-    const canAskHelp = connectionState === 'CONNECTED' && proficiencyLevel !== 'Advanced';
-    const statusLabel =
-        connectionState === 'CONNECTING' ? 'Connecting…'
-            : connectionState === 'CONNECTED' ? 'Listening. Tap the red button to end.'
-                : connectionState === 'ERROR' ? 'Tap the microphone to try again'
-                    : connectionState === 'DISCONNECTED' ? 'Conversation ended. Tap to start a new one.'
-                        : 'Tap the microphone to start talking';
+    /** Clears the finished conversation and its recordings, back to choosing a place. */
+    const leave = useCallback(() => {
+        releaseRecordings();
+        setTranscriptionLog([]);
+        setError(null);
+        setConnectionState('IDLE');
+    }, [releaseRecordings]);
+
+    if (!isConversationActive && transcriptionLog.length === 0) {
+        const on = new Set(enabledSkills(skillPrefs).map(s => s.name));
+        const perks = [
+            on.has('log_mistake') && 'Remembers your mistakes',
+            on.has('save_vocabulary') && 'saves new words',
+            on.has('show_card') && 'shows phrase cards',
+            on.has('lookup_wikipedia') && 'looks things up',
+            sceneImagesEnabled && 'illustrates the scene',
+        ].filter((p): p is string => !!p);
+        if (perks.length) perks[0] = perks[0][0].toUpperCase() + perks[0].slice(1);
+        return <TalkHome place={place} onPlace={setPlace} perks={perks} error={error} onStart={startConversation} onSettings={shell.openSettings} />;
+    }
 
     return (
-        <div className="relative flex h-full flex-col">
-            <div ref={logContainerRef} className="relative min-h-0 flex-1 overflow-y-auto">
-                {empty ? (
-                    <div className="flex h-full min-h-[430px] flex-col">
-                        <div className="relative min-h-[200px] flex-1">
-                            <div className="absolute inset-0">
-                                <Suspense fallback={
-                                    <div className="flex h-full items-center justify-center">
-                                        <div className="h-40 w-40 animate-breathe rounded-full bg-[radial-gradient(circle_at_35%_30%,rgba(255,224,138,0.35),rgba(255,191,0,0.08)_55%,transparent_70%)]" />
-                                    </div>
-                                }>
-                                    <GlossosOrb connectionState={connectionState} volume={volume} aiAnalyser={outputAnalyserRef.current} />
-                                </Suspense>
-                            </div>
-                        </div>
-                        <AnimatePresence mode="wait" initial={false}>
-                            <motion.div
-                                key={connectionState === 'DISCONNECTED' ? 'IDLE' : connectionState}
-                                className="relative z-10 mx-auto w-full max-w-lg px-6 pb-4 text-center"
-                                initial={{ opacity: 0, y: 12 }}
-                                animate={{ opacity: 1, y: 0 }}
-                                exit={{ opacity: 0, y: -8 }}
-                                transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-                            >
-                                {connectionState === 'CONNECTING' ? (
-                                    <>
-                                        <h2 className="font-display text-2xl font-bold tracking-tight text-white sm:text-3xl">Connecting to your tutor…</h2>
-                                        <p className="mt-2.5 text-[15px] leading-relaxed text-slate-400">Allow microphone access if your browser asks.</p>
-                                    </>
-                                ) : connectionState === 'CONNECTED' ? (
-                                    <>
-                                        <Badge tone="mint"><span className="h-1.5 w-1.5 rounded-full bg-mint-400" /> Live</Badge>
-                                        <h2 className="mt-3 font-display text-2xl font-bold tracking-tight text-white sm:text-3xl">Your tutor is listening</h2>
-                                        <p className="mt-2.5 text-[15px] leading-relaxed text-slate-400">Say hello. Even one word is a great start. Try:</p>
-                                        {learn.hello && (
-                                            <p className="mx-auto mt-3 inline-block rounded-2xl border border-gold-500/25 bg-gold-500/[0.08] px-4 py-2 font-display text-lg font-semibold text-gold-200">
-                                                “{learn.hello}”
-                                            </p>
-                                        )}
-                                    </>
-                                ) : connectionState === 'ERROR' ? (
-                                    <>
-                                        <h2 className="font-display text-2xl font-bold tracking-tight text-white sm:text-3xl">We couldn’t connect</h2>
-                                        <p className="mt-2.5 text-[15px] leading-relaxed text-slate-400">Check your internet connection and microphone, then try again.</p>
-                                    </>
-                                ) : (
-                                    <>
-                                        <Badge tone="gold">{learn.native} · {levelLabel}</Badge>
-                                        <h2 className="mt-3 font-display text-[28px] font-bold leading-tight tracking-tight text-white sm:text-4xl">
-                                            Let’s talk in {selectedLanguage}
-                                        </h2>
-                                        <p className="mt-3 text-[15px] leading-relaxed text-slate-400">
-                                            Tap the microphone and just start speaking. Your tutor answers out loud, keeps it at your level and gently fixes mistakes.
-                                        </p>
-                                        {betaLanguage && (
-                                            <p className="mx-auto mt-4 flex max-w-md items-start gap-2 rounded-2xl border border-gold-400/20 bg-gold-500/[0.06] px-3.5 py-2.5 text-left text-[13px] leading-snug text-gold-100">
-                                                <Icon name="help" size={15} className="mt-0.5 shrink-0 text-gold-400" />
-                                                <span>
-                                                    <span className="font-semibold">{betaLanguage.name} is in beta.</span>{' '}
-                                                    The tutor can make mistakes in it and may not understand spoken {betaLanguage.name} well yet. Check new phrases with a native speaker.
-                                                </span>
-                                            </p>
-                                        )}
-                                        {perks.length > 0 && (
-                                            <div className="mt-5 flex flex-wrap justify-center gap-2">
-                                                {perks.map((perk, i) => (
-                                                    <motion.span
-                                                        key={perk}
-                                                        initial={{ opacity: 0, y: 6 }}
-                                                        animate={{ opacity: 1, y: 0 }}
-                                                        transition={{ delay: 0.15 + i * 0.06 }}
-                                                        className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.07] bg-white/[0.03] px-3 py-1 text-xs font-medium text-slate-300"
-                                                    >
-                                                        <Icon name="check" size={12} strokeWidth={2.5} className="text-mint-400" />
-                                                        {perk}
-                                                    </motion.span>
-                                                ))}
-                                            </div>
-                                        )}
-                                    </>
-                                )}
-                            </motion.div>
-                        </AnimatePresence>
-                    </div>
-                ) : (
-                    <div className="mx-auto w-full max-w-3xl space-y-5 px-4 py-6 sm:px-6">
-                        <MessageList log={transcriptionLog} learnLanguage={selectedLanguage} onReplay={replay} />
-                    </div>
-                )}
-            </div>
-
-            <AnimatePresence>
-                {error && (
-                    <motion.div
-                        role="alert"
-                        initial={{ opacity: 0, y: 8 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, y: 8 }}
-                        className="mx-auto mb-2 flex w-[calc(100%-2rem)] max-w-xl items-start gap-3 rounded-2xl border border-rose-400/25 bg-rose-500/10 px-4 py-3 text-sm text-rose-100 backdrop-blur-xl"
-                    >
-                        <Icon name="help" size={18} className="mt-0.5 shrink-0 text-rose-300" />
-                        <span className="flex-1 leading-snug">{error}</span>
-                        <button type="button" onClick={() => setError(null)} aria-label="Dismiss" className="text-rose-300 hover:text-white">
-                            <Icon name="x" size={16} />
-                        </button>
-                    </motion.div>
-                )}
-            </AnimatePresence>
-
-            {/* Control dock */}
-            <div className="relative shrink-0 px-4 pb-4 pt-1 sm:pb-6">
-                <div className="mx-auto flex max-w-xl items-center justify-between gap-2 rounded-[28px] border border-white/[0.07] bg-ink-900/75 p-2.5 shadow-[0_24px_60px_-24px_rgba(0,0,0,0.95)] backdrop-blur-2xl">
-                    <div className="flex w-[124px] justify-start">
-                        {canAskHelp ? (
-                            <Button variant="secondary" size="md" icon="help" onClick={handleHelpMe} className="rounded-full">Help me</Button>
-                        ) : (
-                            <button
-                                type="button"
-                                onClick={shell.openSettings}
-                                disabled={isConversationActive}
-                                className="flex items-center gap-2 rounded-full px-3 py-2 text-left transition-colors hover:bg-white/[0.06] disabled:opacity-40"
-                                aria-label={`Tutor voice: ${voiceLabel(selectedVoice)}. Change`}
-                            >
-                                <Icon name="speaker" size={18} className="text-slate-400" />
-                                <span className="leading-tight">
-                                    <span className="block text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">Voice</span>
-                                    <span className="block text-sm font-semibold text-white">{voiceLabel(selectedVoice)}</span>
-                                </span>
-                            </button>
-                        )}
-                    </div>
-
-                    <motion.button
-                        type="button"
-                        onClick={isConversationActive ? stopConversation : startConversation}
-                        disabled={connectionState === 'CONNECTING'}
-                        aria-label={isConversationActive ? 'End conversation' : 'Start talking'}
-                        whileHover={{ scale: 1.04 }}
-                        whileTap={{ scale: 0.94 }}
-                        className="relative flex h-[68px] w-[68px] shrink-0 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-400/70 focus-visible:ring-offset-4 focus-visible:ring-offset-ink-900"
-                    >
-                        {!isConversationActive && (
-                            <motion.span
-                                className="absolute inset-0 rounded-full bg-gold-500/35"
-                                animate={{ scale: [1, 1.45], opacity: [0.55, 0] }}
-                                transition={{ duration: 2.4, repeat: Infinity, ease: 'easeOut' }}
-                            />
-                        )}
-                        {connectionState === 'CONNECTING' && (
-                            <span className="absolute -inset-1.5 animate-spin rounded-full border-2 border-gold-400/15 border-t-gold-400" />
-                        )}
-                        {connectionState === 'CONNECTED' && (
-                            <span
-                                className="absolute inset-0 rounded-full border-2 border-rose-300/50"
-                                style={{ transform: `scale(${1 + Math.min(volume, 1.2) * 0.4})`, transition: 'transform 90ms linear' }}
-                            />
-                        )}
-                        <span className={cx(
-                            'relative flex h-full w-full items-center justify-center rounded-full transition-colors duration-300',
-                            isConversationActive
-                                ? 'bg-gradient-to-b from-rose-400 to-rose-600 text-white shadow-[0_12px_36px_-10px_rgba(244,63,94,0.8)]'
-                                : 'bg-gradient-to-b from-gold-300 to-gold-500 text-ink-950 shadow-[0_12px_40px_-10px_rgba(255,191,0,0.85)]',
-                        )}>
-                            {isConversationActive
-                                ? <Icon name="stop" size={22} strokeWidth={2} fill="currentColor" />
-                                : <Icon name="mic" size={28} strokeWidth={2} />}
-                        </span>
-                    </motion.button>
-
-                    <div className="flex w-[124px] justify-end">
-                        {connectionState === 'CONNECTED' ? (
-                            <div className="flex items-center gap-2.5 pr-3" aria-label="Microphone level">
-                                <div className="flex h-6 items-center gap-[3px]">
-                                    {[0.45, 0.75, 1, 0.75, 0.45].map((k, i) => (
-                                        <span
-                                            key={i}
-                                            className="w-[3px] rounded-full bg-mint-400"
-                                            style={{ height: `${4 + Math.min(volume, 1) * 20 * k}px`, transition: 'height 90ms linear' }}
-                                        />
-                                    ))}
-                                </div>
-                                <ElapsedTime start={sessionStartTime} />
-                            </div>
-                        ) : connectionState === 'CONNECTING' ? (
-                            <span className="pr-3 text-sm font-medium text-gold-300">Connecting</span>
-                        ) : (
-                            <button
-                                type="button"
-                                onClick={shell.openSettings}
-                                className="flex items-center gap-2 rounded-full px-3 py-2 text-right transition-colors hover:bg-white/[0.06]"
-                                aria-label="Tutor skills and settings"
-                            >
-                                <span className="leading-tight">
-                                    <span className="block text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">Skills</span>
-                                    <span className="block text-sm font-semibold text-white">{skillNames.size} on</span>
-                                </span>
-                                <Icon name="tools" size={18} className="text-slate-400" />
-                            </button>
-                        )}
-                    </div>
-                </div>
-                <p className="mt-2.5 text-center text-xs font-medium text-slate-500" aria-live="polite">{statusLabel}</p>
-            </div>
-        </div>
+        <SessionView
+            status={connectionState === 'CONNECTING' ? 'connecting' : connectionState === 'CONNECTED' ? 'live' : 'ended'}
+            startedAt={sessionStartTime}
+            volume={volume}
+            tutorSpeaking={tutorSpeaking}
+            log={transcriptionLog}
+            learning={selectedLanguage}
+            place={place}
+            error={error}
+            canAskForHelp={proficiencyLevel !== 'Advanced'}
+            onHelp={handleHelpMe}
+            onStop={stopConversation}
+            onRestart={startConversation}
+            onLeave={leave}
+            onReplay={replay}
+        />
     );
-};
-
-/** Spoken transcripts sometimes carry markdown emphasis (*fui*); show plain text. */
-const plainSpeech = (text: string) => text.replace(/\*{1,2}([^*]+)\*{1,2}/g, '$1');
-
-/** The conversation transcript. Memoized so the live mic level does not re-render every message. */
-const MessageList = React.memo<{ log: TranscriptionEntry[]; learnLanguage: string; onReplay: (url: string) => void }>(({ log, learnLanguage, onReplay }) => (
-    <>
-            {log.map(entry => (
-                <motion.div
-                    key={entry.id}
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-                >
-                    {entry.attachment ? (
-                        <div className="flex gap-3">
-                            <span className="w-8 shrink-0" />
-                            <SkillAttachmentView attachment={entry.attachment} learnLanguage={learnLanguage} />
-                        </div>
-                    ) : entry.speaker === 'Tutor' ? (
-                        <div className="flex items-start gap-3">
-                            <span className="mt-6 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/[0.08] bg-ink-800 shadow-[0_6px_18px_-8px_rgba(255,191,0,0.6)]">
-                                <LogoMark size={17} />
-                            </span>
-                            <div className="min-w-0 max-w-[85%] sm:max-w-[78%]">
-                                <p className="mb-1.5 text-xs font-semibold text-slate-500">Tutor</p>
-                                <div className="rounded-2xl rounded-tl-md border border-white/[0.07] bg-white/[0.045] px-4 py-3 text-[15px] leading-relaxed text-slate-100 shadow-[var(--shadow-card)] backdrop-blur-xl">
-                                    {plainSpeech(entry.text)}
-                                    {!entry.isFinal && <span className="ml-1 inline-block h-4 w-0.5 animate-blink bg-gold-400 align-middle" />}
-                                </div>
-                                {entry.isGeneratingImage && <SceneImageSkeleton />}
-                                {entry.sceneImageUrl && !entry.isGeneratingImage && (
-                                    <SceneImage imageDataUrl={entry.sceneImageUrl} description={entry.text} />
-                                )}
-                            </div>
-                        </div>
-                    ) : (
-                        <div className="flex flex-col items-end">
-                            <div className={cx(
-                                'max-w-[85%] rounded-2xl rounded-tr-md border border-gold-500/20 bg-gradient-to-br from-gold-500/[0.17] to-gold-500/[0.06] px-4 py-3 text-[15px] leading-relaxed text-white sm:max-w-[78%]',
-                                !entry.isFinal && 'opacity-80',
-                            )}>
-                                {entry.text}
-                                {!entry.isFinal && <span className="ml-1 inline-block h-4 w-0.5 animate-blink bg-white/70 align-middle" />}
-                            </div>
-                            {entry.isFinal && (typeof entry.pronunciationScore === 'number' || entry.audioUrl) && (
-                                <div className="mt-2 flex items-center gap-2 rounded-full border border-white/[0.07] bg-white/[0.03] py-1 pl-1.5 pr-1">
-                                    {typeof entry.pronunciationScore === 'number' && (
-                                        <span title="Pronunciation score"><PronunciationScoreCircle score={entry.pronunciationScore} /></span>
-                                    )}
-                                    {entry.audioUrl && (
-                                        <button
-                                            type="button"
-                                            onClick={() => onReplay(entry.audioUrl!)}
-                                            className="flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium text-slate-300 transition-colors hover:bg-white/[0.07] hover:text-white"
-                                            aria-label="Replay your audio"
-                                        >
-                                            <Icon name="play" size={11} fill="currentColor" /> Replay
-                                        </button>
-                                    )}
-                                </div>
-                            )}
-                            {entry.phoneticAnalysis && entry.isFinal && (
-                                <div className="mt-3 w-full">
-                                    <PronunciationAnalysisCard analysis={entry.phoneticAnalysis} />
-                                    {entry.audioUrl && (
-                                        <div className="mt-4">
-                                            <AudioComparisonPlayer userAudioUrl={entry.audioUrl} word={entry.text.split(' ')[0]} />
-                                        </div>
-                                    )}
-                                </div>
-                            )}
-                        </div>
-                    )}
-                </motion.div>
-            ))}
-    </>
-));
-MessageList.displayName = 'MessageList';
-
-/** Running time of the current conversation (re-renders only itself). */
-const ElapsedTime: React.FC<{ start: number }> = ({ start }) => {
-    const [now, setNow] = useState(() => Date.now());
-    useEffect(() => {
-        if (!start) return;
-        const t = setInterval(() => setNow(Date.now()), 1000);
-        return () => clearInterval(t);
-    }, [start]);
-    const sec = start ? Math.max(0, Math.floor((now - start) / 1000)) : 0;
-    return <span className="font-mono text-sm tabular-nums text-slate-300">{Math.floor(sec / 60)}:{String(sec % 60).padStart(2, '0')}</span>;
 };
 
 export default Conversation;

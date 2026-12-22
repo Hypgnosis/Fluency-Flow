@@ -30,7 +30,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
     render() {
         if (this.state.hasError) {
             return (
-                <div className="min-h-screen bg-[#0A0A0F] flex items-center justify-center p-6">
+                <div className="min-h-screen bg-ink-850 flex items-center justify-center p-6">
                     <div className="max-w-md w-full text-center space-y-6">
                         {/* Icon */}
                         <div className="w-20 h-20 mx-auto rounded-full bg-rose-500/10 border border-rose-500/20 flex items-center justify-center">
@@ -51,8 +51,8 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
 
                         {/* Error Details (collapsed by default) */}
                         {this.state.error && (
-                            <details className="text-left bg-black/30 border border-white/[0.06] rounded-xl p-4">
-                                <summary className="text-slate-500 text-xs cursor-pointer hover:text-slate-300 transition-colors uppercase tracking-wider font-semibold">
+                            <details className="text-left bg-white/[0.06] border border-white/[0.06] rounded-xl p-4">
+                                <summary className="text-slate-500 text-xs cursor-pointer hover:text-slate-300 transition-colors font-semibold">
                                     Technical Details
                                 </summary>
                                 <pre className="mt-3 text-rose-300/80 text-xs font-mono whitespace-pre-wrap break-words max-h-32 overflow-y-auto">
@@ -70,7 +70,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
                         </button>
 
                         {/* Branding */}
-                        <p className="text-slate-600 text-xs tracking-widest uppercase" style={{ fontFamily: "'IBM Plex Mono', monospace" }}>
+                        <p className="text-slate-600 text-xs " style={{ fontFamily: "'IBM Plex Mono', monospace" }}>
                             GLOSSOS v1.0
                         </p>
                     </div>

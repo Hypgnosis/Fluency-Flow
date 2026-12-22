@@ -70,7 +70,7 @@ export const LensViewfinder = forwardRef<LensViewfinderHandle, LensViewfinderPro
     }), [ready]);
 
     return (
-        <div className="relative w-full aspect-square max-h-[42vh] sm:max-h-[48vh] mx-auto rounded-3xl overflow-hidden bg-black border border-white/[0.08] shadow-2xl">
+        <div className="scheme-dark relative w-full max-w-[48rem] aspect-square max-h-[42vh] sm:max-h-[48vh] mx-auto rounded-3xl overflow-hidden bg-black">
             {frozenImage ? (
                 <img src={frozenImage} alt="Captured frame" className="w-full h-full object-cover" />
             ) : (
@@ -90,13 +90,13 @@ export const LensViewfinder = forwardRef<LensViewfinderHandle, LensViewfinderPro
                         <div className="relative w-1/2 h-1/2">
                             {['top-0 left-0 border-t-2 border-l-2 rounded-tl-xl', 'top-0 right-0 border-t-2 border-r-2 rounded-tr-xl',
                                 'bottom-0 left-0 border-b-2 border-l-2 rounded-bl-xl', 'bottom-0 right-0 border-b-2 border-r-2 rounded-br-xl'].map(pos => (
-                                <div key={pos} className={`absolute w-6 h-6 border-[#FFBF00]/80 ${pos}`} />
+                                <div key={pos} className={`absolute w-6 h-6 border-gold-500/80 ${pos}`} />
                             ))}
                         </div>
                     </div>
                     <button
                         onClick={() => setFacing(f => (f === 'environment' ? 'user' : 'environment'))}
-                        className="absolute top-3 right-3 p-2 rounded-full bg-black/50 border border-white/10 text-slate-300 hover:text-white"
+                        className="absolute top-3 right-3 p-3 rounded-full bg-black/60 text-white hover:text-white"
                         aria-label="Switch camera"
                         title="Switch camera"
                     >
@@ -109,7 +109,7 @@ export const LensViewfinder = forwardRef<LensViewfinderHandle, LensViewfinderPro
 
             {error && !frozenImage && (
                 <div className="absolute inset-0 flex items-center justify-center p-6 text-center">
-                    <p className="text-slate-400 text-sm" style={{ fontFamily: "'IBM Plex Mono', monospace" }}>{error}</p>
+                    <p className="text-slate-400 text-sm">{error}</p>
                 </div>
             )}
 

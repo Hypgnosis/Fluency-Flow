@@ -79,7 +79,7 @@ export const ModelManager: React.FC<ModelManagerProps> = ({ onOpenBenchmark }) =
     const loadingId = status.state === 'loading' ? status.modelId : null;
 
     return (
-        <div className="p-4 sm:p-6 max-w-2xl mx-auto space-y-4">
+        <div className="page-body space-y-4">
             <div>
                 <p className="text-slate-400 text-[15px] leading-relaxed">
                     Download a model once and Chat and Writing Lab work with no internet connection. Everything runs on your
@@ -87,8 +87,8 @@ export const ModelManager: React.FC<ModelManagerProps> = ({ onOpenBenchmark }) =
                 </p>
             </div>
 
-            <div className={`rounded-2xl border p-3 text-xs ${gpu?.supported ? 'border-[#3DF5A0]/20 bg-[#3DF5A0]/[0.04] text-[#3DF5A0]' : 'border-amber-500/20 bg-amber-500/[0.05] text-amber-200'}`} style={MONO}>
-                {gpu === null ? 'Checking your GPU…' : gpu.supported ? `✓ WebGPU ready · ${gpu.adapter}` : `⚠ ${gpu.reason}`}
+            <div className={`rounded-2xl border p-3 text-xs ${gpu?.supported ? 'border-good/20 bg-good/[0.04] text-good' : 'border-amber-500/20 bg-amber-500/[0.05] text-amber-200'}`} style={MONO}>
+                {gpu === null ? 'Checking your GPU…' : gpu.supported ? `✓ WebGPU ready · ${gpu.adapter}` : gpu.reason}
             </div>
 
             {error && <div className="rounded-2xl border border-rose-500/20 bg-rose-500/10 p-3 text-rose-200 text-xs">{error}</div>}
@@ -101,23 +101,23 @@ export const ModelManager: React.FC<ModelManagerProps> = ({ onOpenBenchmark }) =
                     const isLoaded = loadedId === model.id;
                     const isLoading = loadingId === model.id;
                     return (
-                        <li key={model.id} className="rounded-2xl border border-white/[0.08] bg-[#0d0d0e]/95 p-4">
+                        <li key={model.id} className="rounded-2xl border border-white/[0.08] bg-ink-850 p-4">
                             <div className="flex items-start justify-between gap-3">
                                 <div>
                                     <div className="flex items-center gap-2">
                                         <h3 className="text-white font-semibold">{model.name}</h3>
-                                        {model.recommended && <span className="text-[9px] uppercase tracking-[0.15em] px-2 py-0.5 rounded-full bg-[#FFBF00]/15 text-[#FFBF00]" style={MONO}>Recommended</span>}
-                                        {isLoaded && <span className="text-[9px] uppercase tracking-[0.15em] px-2 py-0.5 rounded-full bg-[#3DF5A0]/15 text-[#3DF5A0]" style={MONO}>Loaded</span>}
+                                        {model.recommended && <span className="text-xs px-2 py-0.5 rounded-full bg-gold-500 text-on-gold" style={MONO}>Recommended</span>}
+                                        {isLoaded && <span className="text-xs px-2 py-0.5 rounded-full bg-good/15 text-good" style={MONO}>Loaded</span>}
                                     </div>
                                     <p className="text-slate-400 text-xs mt-1">{model.description}</p>
-                                    <p className="text-slate-600 text-[11px] mt-1" style={MONO}>
+                                    <p className="text-slate-600 text-xs mt-1" style={MONO}>
                                         {formatBytes(model.sizeBytes)} · needs about {model.minMemoryGb} GB of memory · {model.license}
                                     </p>
                                 </div>
                                 <div className="flex flex-col items-end gap-2 flex-shrink-0">
                                     {!isDown && !downloading && (
                                         <button onClick={() => download(model)} disabled={!gpu?.supported}
-                                            className="px-3 py-1.5 rounded-full text-xs font-bold bg-[#3DF5A0]/15 border border-[#3DF5A0]/40 text-[#3DF5A0] disabled:opacity-40" style={MONO}>
+                                            className="min-h-10 px-4 rounded-full text-sm font-semibold bg-gold-500 text-on-gold hover:bg-gold-600 disabled:opacity-40" style={MONO}>
                                             Download
                                         </button>
                                     )}
@@ -129,7 +129,7 @@ export const ModelManager: React.FC<ModelManagerProps> = ({ onOpenBenchmark }) =
                                     )}
                                     {isDown && !isLoaded && (
                                         <button onClick={() => load(model)} disabled={isLoading || !gpu?.supported}
-                                            className="px-3 py-1.5 rounded-full text-xs font-bold bg-[#FFBF00]/15 border border-[#FFBF00]/40 text-[#FFBF00] disabled:opacity-50" style={MONO}>
+                                            className="min-h-10 px-4 rounded-full text-sm font-semibold bg-white/[0.1] text-white disabled:opacity-50" style={MONO}>
                                             {isLoading ? 'Loading…' : 'Load'}
                                         </button>
                                     )}
@@ -139,42 +139,42 @@ export const ModelManager: React.FC<ModelManagerProps> = ({ onOpenBenchmark }) =
                                         </button>
                                     )}
                                     {isDown && !downloading && (confirmDelete === model.id ? (
-                                        <span className="text-[11px] text-rose-300" style={MONO}>
+                                        <span className="text-xs text-rose-300" style={MONO}>
                                             Delete?{' '}
                                             <button onClick={() => remove(model)} className="font-bold hover:text-rose-200">Yes</button>{' '}
                                             <button onClick={() => setConfirmDelete(null)} className="text-slate-400 hover:text-slate-200">No</button>
                                         </span>
                                     ) : (
-                                        <button onClick={() => setConfirmDelete(model.id)} className="text-[11px] text-slate-500 hover:text-rose-300" style={MONO}>Delete</button>
+                                        <button onClick={() => setConfirmDelete(model.id)} className="text-xs text-slate-500 hover:text-rose-300" style={MONO}>Delete</button>
                                     ))}
                                 </div>
                             </div>
                             {downloading && (
                                 <div className="mt-3">
                                     <div className="h-1.5 rounded-full bg-white/[0.06] overflow-hidden">
-                                        <div className="h-full bg-gradient-to-r from-[#3DF5A0] to-[#FFBF00] transition-all" style={{ width: `${Math.round(pct * 100)}%` }} />
+                                        <div className="h-full bg-gold-500 transition-all" style={{ width: `${Math.round(pct * 100)}%` }} />
                                     </div>
-                                    <p className="text-[11px] text-slate-500 mt-1" style={MONO}>
+                                    <p className="text-xs text-slate-500 mt-1" style={MONO}>
                                         {Math.round(pct * 100)}% · {formatBytes(pct * model.sizeBytes)} of {formatBytes(model.sizeBytes)} · keep this tab open
                                     </p>
                                 </div>
                             )}
-                            {isLoading && status.state === 'loading' && <p className="text-[11px] text-[#FFBF00] mt-2" style={MONO}>{status.step}</p>}
-                            {status.state === 'error' && status.modelId === model.id && <p className="text-[11px] text-rose-300 mt-2">{status.message}</p>}
-                            {isLoaded && status.state === 'ready' && <p className="text-[11px] text-slate-500 mt-2" style={MONO}>Loaded in {(status.initMs / 1000).toFixed(1)} s</p>}
+                            {isLoading && status.state === 'loading' && <p className="text-xs text-fair mt-2" style={MONO}>{status.step}</p>}
+                            {status.state === 'error' && status.modelId === model.id && <p className="text-xs text-rose-300 mt-2">{status.message}</p>}
+                            {isLoaded && status.state === 'ready' && <p className="text-xs text-slate-500 mt-2" style={MONO}>Loaded in {(status.initMs / 1000).toFixed(1)} s</p>}
                         </li>
                     );
                 })}
             </ul>
 
-            <div className="flex items-center justify-between text-[11px] text-slate-600" style={MONO}>
+            <div className="flex items-center justify-between text-xs text-slate-600" style={MONO}>
                 <span>
                     {storage.usageBytes !== undefined && storage.quotaBytes !== undefined
                         ? `Storage used: ${formatBytes(storage.usageBytes)} of ${formatBytes(storage.quotaBytes)}${storage.persisted ? ' · protected from cleanup' : ''}`
                         : ''}
                 </span>
                 {onOpenBenchmark && loadedId && (
-                    <button onClick={onOpenBenchmark} className="text-[#FFBF00] hover:underline">Run benchmark →</button>
+                    <button onClick={onOpenBenchmark} className="text-fair hover:underline">Run benchmark →</button>
                 )}
             </div>
         </div>

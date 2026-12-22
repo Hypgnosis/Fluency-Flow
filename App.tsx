@@ -8,11 +8,8 @@ import { LogoMark } from './components/ui/Logo';
 const OnboardingPage = lazy(() => import('./components/OnboardingPage'));
 
 const Splash: React.FC = () => (
-  <div className="flex min-h-[100dvh] w-full items-center justify-center bg-ink-950">
-    <div className="relative flex h-16 w-16 items-center justify-center">
-      <span className="absolute inset-0 animate-ping rounded-full bg-gold-500/15" style={{ animationDuration: '1.8s' }} />
-      <LogoMark size={36} />
-    </div>
+  <div className="loading">
+    <LogoMark size={56} className="animate-breathe" />
   </div>
 );
 

@@ -7,8 +7,10 @@ export interface TranscriptionEntry {
   audioUrl?: string;
   phoneticAnalysis?: import('./types/phonetics').PronunciationAnalysis;
   timestamp?: number;
-  sceneImageUrl?: string;          // Nano Banana Pro generated scene image
-  isGeneratingImage?: boolean;      // Loading state for image generation
+  sceneImageUrl?: string;          // Picture of the place the tutor is describing (scene library)
+  sceneImageAlt?: string;          // What that picture shows, for screen readers
+  /** A line about the conversation (such as asking for help), not something said. */
+  isNote?: boolean;
   attachment?: import('./services/tutorSkills/types').SkillAttachment; // Shown by a Tutor Skill
 }
 

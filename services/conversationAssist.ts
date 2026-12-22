@@ -7,6 +7,7 @@
  * transcribes accurately; gemini-3.8-live still produced audio, and neither Live model accepts a
  * TEXT response, so the help itself comes from a fast text model, once per finished sentence.
  */
+import { MicResampler } from '../utils/micResampler';
 import { createBlob, releaseLiveUrl, resolveLiveWebSocketUrl } from './geminiService';
 import { FAST_MODELS, generateWithFallback, lowLatencyThinking } from './genaiClient';
 
@@ -48,6 +49,8 @@ export class ConversationListener {
     private paused = false;
     private reconnects = 0;
 
+    private resampler?: MicResampler;
+
     constructor(private cb: ListenerCallbacks) { }
 
     /** Must be called from a tap (audio needs a user gesture). */
@@ -65,6 +68,7 @@ export class ConversationListener {
         this.stream = stream;
         await this.ctx.resume();
         this.source = this.ctx.createMediaStreamSource(stream);
+        this.resampler = new MicResampler(this.ctx.sampleRate);
         const onAudio = (data: Float32Array) => this.onAudio(data);
         try {
             await this.ctx.audioWorklet.addModule('/audio-processor-worklet.js');
@@ -147,7 +151,7 @@ export class ConversationListener {
         this.cb.onLevel?.(Math.min(1, Math.sqrt(sum / data.length) * 8));
         const ws = this.ws;
         if (!ws || ws.readyState !== WebSocket.OPEN || this.paused || !this.ctx) return;
-        const blob = createBlob(data, this.ctx.sampleRate);
+        const blob = createBlob(data, this.ctx.sampleRate, this.resampler);
         ws.send(JSON.stringify({ realtimeInput: { audio: { data: blob.data, mimeType: blob.mimeType } } }));
     }
 

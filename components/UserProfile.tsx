@@ -21,7 +21,7 @@ export const Avatar: React.FC<{ size?: number }> = ({ size = 36 }) => {
     const { user } = useAuth();
     return (
         <span
-            className="relative inline-flex shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-gold-300 via-gold-500 to-gold-700 font-display font-bold text-ink-950 shadow-[0_6px_20px_-8px_rgba(255,191,0,0.7)] ring-1 ring-white/20"
+            className="relative inline-flex shrink-0 items-center justify-center rounded-full bg-white font-semibold text-ground"
             style={{ width: size, height: size, fontSize: size * 0.4 }}
             aria-hidden="true"
         >
@@ -71,7 +71,7 @@ export const ProfileSheet: React.FC<{ open: boolean; onClose: () => void }> = ({
             title="Your progress"
             footer={<Button variant="ghost" icon="logout" className="w-full text-rose-300 hover:text-rose-200 hover:bg-rose-500/10" onClick={handleLogout}>Sign out</Button>}
         >
-            <div className="mb-7 flex items-center gap-4 rounded-2xl border border-white/[0.07] bg-gradient-to-br from-white/[0.05] to-transparent p-4">
+            <div className="mb-7 flex items-center gap-4 rounded-2xl bg-raised p-4">
                 <Avatar size={52} />
                 <div className="min-w-0">
                     <p className="truncate font-display text-lg font-bold text-white">{user?.isAnonymous ? 'Guest' : (user?.displayName || user?.email || 'You')}</p>
@@ -89,9 +89,9 @@ export const ProfileSheet: React.FC<{ open: boolean; onClose: () => void }> = ({
                     {cards.map(c => (
                         <div
                             key={c.label}
-                            className={`rounded-2xl border p-4 ${c.tone === 'gold' ? 'border-gold-500/25 bg-gold-500/[0.06]' : 'border-white/[0.07] bg-white/[0.025]'}`}
+                            className={`rounded-3xl p-5 ${c.tone === 'gold' ? 'bg-gold-500/25' : 'bg-raised'}`}
                         >
-                            <Icon name={c.icon} size={18} className={c.tone === 'gold' ? 'text-gold-400' : 'text-mint-300'} />
+                            <Icon name={c.icon} size={18} className={c.tone === 'gold' ? 'text-fair' : 'text-mint-300'} />
                             <p className="mt-3 font-display text-[28px] font-bold leading-none tracking-tight text-white">{c.value}</p>
                             <p className="mt-1.5 text-xs font-medium text-slate-400">{c.label}</p>
                         </div>

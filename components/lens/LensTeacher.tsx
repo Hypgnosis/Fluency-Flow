@@ -98,29 +98,29 @@ export const LensTeacher: React.FC<LensTeacherProps> = ({ nativeLanguage, learnL
     const tabButton = (id: Tab, label: string, badge?: number) => (
         <button
             onClick={() => { stopSpeaking(); setTab(id); }}
-            className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-colors ${tab === id
-                ? 'bg-[#FFBF00]/15 text-[#FFBF00] border border-[#FFBF00]/30'
+            className={`min-h-10 px-4 rounded-full text-sm font-semibold transition-colors ${tab === id
+                ? 'bg-gold-500 text-on-gold border border-transparent'
                 : 'text-slate-500 border border-transparent hover:text-slate-300'}`}
             style={MONO}
         >
-            {label}{badge ? <span className="ml-1.5 text-[10px] text-[#3DF5A0]">{badge}</span> : null}
+            {label}{badge ? <span className="ml-1.5 text-xs text-good">{badge}</span> : null}
         </button>
     );
 
     return (
         <div className="flex flex-col h-full min-h-0">
-            <div className="flex items-center justify-between gap-2 px-4 sm:px-6 py-2 border-b border-white/[0.04] flex-wrap">
+            <div className="flex items-center justify-between gap-2 page-body flex-wrap">
                 <div className="flex items-center gap-1">
                     {tabButton('lens', 'Lens')}
                     {tabButton('saved', 'Saved', words.length)}
                     {tabButton('study', 'Study', dueCount)}
                 </div>
                 {tab === 'lens' && (
-                    <div className="flex items-center gap-2">
+                    <div className="flex min-w-0 items-center gap-2">
                         <select
                             value={persona}
                             onChange={e => { const p = e.target.value as PersonaId; setPersona(p); writePref(PERSONA_KEY, p); }}
-                            className="bg-black/30 border border-white/[0.08] text-slate-300 text-xs rounded-full px-3 py-1.5"
+                            className="min-w-0 max-w-full bg-white/[0.06] border border-transparent text-white text-sm rounded-full h-10 px-4"
                             title="Teacher persona"
                             style={MONO}
                         >
@@ -128,7 +128,7 @@ export const LensTeacher: React.FC<LensTeacherProps> = ({ nativeLanguage, learnL
                         </select>
                         <button
                             onClick={() => { const m = !muted; setMuted(m); writePref(MUTED_KEY, String(m)); if (m) stopSpeaking(); }}
-                            className={`p-1.5 rounded-full border ${muted ? 'border-white/[0.08] text-slate-600' : 'border-[#3DF5A0]/30 text-[#3DF5A0]'}`}
+                            className={`shrink-0 p-3 rounded-full border ${muted ? 'border-white/[0.08] text-slate-600' : 'border-good/30 text-good'}`}
                             title={muted ? 'Voice off' : 'Voice on'}
                             aria-label={muted ? 'Turn voice on' : 'Turn voice off'}
                         >

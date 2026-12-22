@@ -70,10 +70,9 @@ export async function saveSession(
         // Firestore rejects ANY field with value `undefined`.
         // - audioUrl: blob URLs are not valid after page unload
         // - phoneticAnalysis: deeply nested non-serializable object
-        // - sceneImageUrl: base64 data URLs can exceed Firestore's 1 MiB doc limit
-        // - isGeneratingImage: transient UI state
+        // - sceneImageUrl, sceneImageAlt: decoration, not part of what was said
         const cleanTranscriptions = transcriptions.map(t => {
-            const { audioUrl, phoneticAnalysis, sceneImageUrl, isGeneratingImage, ...rest } = t as any;
+            const { audioUrl, phoneticAnalysis, sceneImageUrl, sceneImageAlt, ...rest } = t as any;
             // JSON round-trip strips all `undefined` values (Firestore requirement)
             return JSON.parse(JSON.stringify(rest));
         });

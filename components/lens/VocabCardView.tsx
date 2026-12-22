@@ -7,7 +7,7 @@ const MONO = { fontVariantNumeric: 'tabular-nums' } as const;
 export const SpeakerButton: React.FC<{ text: string; locale: string; label: string; small?: boolean }> = ({ text, locale, label, small }) => (
     <button
         onClick={e => { e.stopPropagation(); speak(text, locale); }}
-        className={`flex-shrink-0 rounded-full bg-white/[0.06] hover:bg-[#3DF5A0]/15 border border-white/[0.08] hover:border-[#3DF5A0]/30 text-slate-300 hover:text-[#3DF5A0] transition-colors ${small ? 'p-1.5' : 'p-2'}`}
+        className={`flex-shrink-0 rounded-full bg-white/[0.06] hover:bg-good/15 border border-white/[0.08] hover:border-good/30 text-slate-300 hover:text-good transition-colors ${small ? 'p-1.5' : 'p-2'}`}
         aria-label={label}
         title={label}
     >
@@ -26,7 +26,7 @@ function highlight(sentence: string, word: string): React.ReactNode {
             return (
                 <>
                     {sentence.slice(0, idx)}
-                    <span className="text-[#3DF5A0] font-semibold">{sentence.slice(idx, idx + w.length)}</span>
+                    <span className="text-good font-semibold">{sentence.slice(idx, idx + w.length)}</span>
                     {sentence.slice(idx + w.length)}
                 </>
             );
@@ -45,14 +45,14 @@ interface VocabCardViewProps {
 }
 
 export const VocabCardView: React.FC<VocabCardViewProps> = ({ card, learnLocale, imageDataUrl, saved, onToggleSave, footer }) => (
-    <div className="rounded-2xl border border-white/[0.08] bg-[#0d0d0e]/95 p-4 shadow-xl animate-fade-in">
+    <div className="rounded-2xl border border-white/[0.08] bg-ink-850 p-4 animate-fade-in">
         <div className="flex gap-4">
             {imageDataUrl && (
                 <img src={imageDataUrl} alt="" className="w-20 h-20 sm:w-24 sm:h-24 rounded-xl object-cover flex-shrink-0 border border-white/[0.06]" />
             )}
             <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
-                    <h3 className="text-xl sm:text-2xl font-bold text-white tracking-tight break-words">{card.word}</h3>
+                    <h3 className="speech text-2xl sm:text-3xl text-white break-words">{card.word}</h3>
                     <SpeakerButton text={card.word} locale={learnLocale} label={`Pronounce ${card.word}`} />
                 </div>
                 <p className="text-slate-400 text-sm mt-1">{card.meaning}</p>
@@ -60,9 +60,9 @@ export const VocabCardView: React.FC<VocabCardViewProps> = ({ card, learnLocale,
             {onToggleSave && (
                 <button
                     onClick={onToggleSave}
-                    className={`self-start flex-shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors ${saved
-                        ? 'bg-[#FFBF00]/15 text-[#FFBF00] border-[#FFBF00]/30'
-                        : 'bg-white/[0.04] text-slate-300 border-white/[0.08] hover:border-[#FFBF00]/30 hover:text-[#FFBF00]'}`}
+                    className={`self-start flex-shrink-0 flex items-center gap-1.5 min-h-10 px-4 rounded-full text-sm font-semibold border transition-colors ${saved
+                        ? 'bg-gold-500 text-on-gold border-transparent'
+                        : 'bg-white/[0.04] text-slate-300 border-white/[0.08] hover:border-gold-500/30 hover:text-fair'}`}
                     style={MONO}
                 >
                     <svg className="w-3.5 h-3.5" fill={saved ? 'currentColor' : 'none'} stroke="currentColor" viewBox="0 0 24 24">
@@ -74,9 +74,9 @@ export const VocabCardView: React.FC<VocabCardViewProps> = ({ card, learnLocale,
         </div>
 
         {card.example && (
-            <div className="mt-3 rounded-xl bg-black/30 border border-white/[0.05] p-3">
+            <div className="mt-3 rounded-xl bg-white/[0.06] border border-white/[0.05] p-3">
                 <div className="flex items-start gap-2">
-                    <p className="text-[#F5F5F7] text-sm leading-relaxed flex-1">{highlight(card.example, card.word)}</p>
+                    <p className="text-white text-sm leading-relaxed flex-1">{highlight(card.example, card.word)}</p>
                     <SpeakerButton text={card.example} locale={learnLocale} label="Play example sentence" small />
                 </div>
                 {card.exampleTranslation && <p className="text-slate-500 text-xs mt-1.5">{card.exampleTranslation}</p>}

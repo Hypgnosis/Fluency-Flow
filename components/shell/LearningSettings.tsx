@@ -6,27 +6,29 @@ export interface LanguageEntry {
     native: string;
     code: string;
     hello: string;
+    /** A one or two word greeting, shown large as the learner's first word. */
+    greeting: string;
     /** Still in testing: the AI makes more mistakes, and voice recognition is weak (Maya, measured 2026-11-24). */
     beta?: boolean;
 }
 
 /** Languages Glossos teaches, with how each is written in its own language, a short code and a first phrase to try. */
 export const LANGUAGES: LanguageEntry[] = [
-    { name: 'English', native: 'English', code: 'EN', hello: 'Hi! How are you today?' },
-    { name: 'Spanish', native: 'Español', code: 'ES', hello: '¡Hola! ¿Qué tal tu día?' },
-    { name: 'French', native: 'Français', code: 'FR', hello: 'Bonjour ! Comment ça va ?' },
-    { name: 'German', native: 'Deutsch', code: 'DE', hello: 'Hallo! Wie geht’s dir?' },
-    { name: 'Italian', native: 'Italiano', code: 'IT', hello: 'Ciao! Come stai?' },
-    { name: 'Portuguese', native: 'Português', code: 'PT', hello: 'Olá! Tudo bem?' },
-    { name: 'Japanese', native: '日本語', code: 'JA', hello: 'こんにちは！元気ですか？' },
-    { name: 'Korean', native: '한국어', code: 'KO', hello: '안녕하세요! 잘 지내요?' },
-    { name: 'Chinese', native: '中文', code: 'ZH', hello: '你好！你今天怎么样？' },
-    { name: 'Russian', native: 'Русский', code: 'RU', hello: 'Привет! Как дела?' },
-    { name: 'Slovak', native: 'Slovenčina', code: 'SK', hello: 'Ahoj! Ako sa máš?' },
-    { name: 'Yucatec Mayan', native: 'Maaya t’aan', code: 'YUA', hello: '¡Ba’ax ka wa’alik!', beta: true },
+    { name: 'English', native: 'English', code: 'EN', greeting: 'Hello', hello: 'Hi! How are you today?' },
+    { name: 'Spanish', native: 'Español', code: 'ES', greeting: 'Hola', hello: '¡Hola! ¿Qué tal tu día?' },
+    { name: 'French', native: 'Français', code: 'FR', greeting: 'Bonjour', hello: 'Bonjour ! Comment ça va ?' },
+    { name: 'German', native: 'Deutsch', code: 'DE', greeting: 'Hallo', hello: 'Hallo! Wie geht’s dir?' },
+    { name: 'Italian', native: 'Italiano', code: 'IT', greeting: 'Ciao', hello: 'Ciao! Come stai?' },
+    { name: 'Portuguese', native: 'Português', code: 'PT', greeting: 'Olá', hello: 'Olá! Tudo bem?' },
+    { name: 'Japanese', native: '日本語', code: 'JA', greeting: 'こんにちは', hello: 'こんにちは！元気ですか？' },
+    { name: 'Korean', native: '한국어', code: 'KO', greeting: '안녕하세요', hello: '안녕하세요! 잘 지내요?' },
+    { name: 'Chinese', native: '中文', code: 'ZH', greeting: '你好', hello: '你好！你今天怎么样？' },
+    { name: 'Russian', native: 'Русский', code: 'RU', greeting: 'Привет', hello: 'Привет! Как дела?' },
+    { name: 'Slovak', native: 'Slovenčina', code: 'SK', greeting: 'Ahoj', hello: 'Ahoj! Ako sa máš?' },
+    { name: 'Yucatec Mayan', native: 'Maaya t’aan', code: 'YUA', greeting: 'Bix a beel', hello: '¡Ba’ax ka wa’alik!', beta: true },
 ];
 
-export const languageMeta = (name: string): LanguageEntry => LANGUAGES.find(l => l.name === name) ?? { name, native: name, code: name.slice(0, 2).toUpperCase(), hello: '' };
+export const languageMeta = (name: string): LanguageEntry => LANGUAGES.find(l => l.name === name) ?? { name, native: name, code: name.slice(0, 2).toUpperCase(), hello: '', greeting: name };
 
 /** Second line under a language in pickers: its English name if different, and "Beta". */
 export const languageDescription = (l: LanguageEntry): string | undefined =>

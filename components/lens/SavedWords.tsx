@@ -35,7 +35,7 @@ export const SavedWords: React.FC<SavedWordsProps> = ({ words, loading, onDelete
     }
 
     return (
-        <div className="p-4 sm:p-6 space-y-4 max-w-2xl mx-auto">
+        <div className="page-body space-y-4">
             <div className="flex items-center justify-between gap-3 flex-wrap">
                 <div className="flex items-center gap-2">
                     <span className="text-white font-bold">{shown.length} words</span>
@@ -43,7 +43,7 @@ export const SavedWords: React.FC<SavedWordsProps> = ({ words, loading, onDelete
                         <select
                             value={filter}
                             onChange={e => setFilter(e.target.value)}
-                            className="bg-black/30 border border-white/[0.08] text-slate-300 text-xs rounded-full px-3 py-1.5"
+                            className="bg-white/[0.06] border border-white/[0.08] text-slate-300 text-sm rounded-full h-10 px-4"
                             style={MONO}
                         >
                             <option value="All">All languages</option>
@@ -53,7 +53,7 @@ export const SavedWords: React.FC<SavedWordsProps> = ({ words, loading, onDelete
                 </div>
                 <button
                     onClick={onStudy}
-                    className="px-4 py-2 rounded-full bg-[#3DF5A0]/10 border border-[#3DF5A0]/30 text-[#3DF5A0] text-xs font-bold hover:bg-[#3DF5A0]/20"
+                    className="min-h-11 px-5 rounded-full bg-gold-500 hover:bg-gold-600 text-on-gold text-[15px] font-semibold"
                     style={MONO}
                 >
                     Study{dueCount ? ` · ${dueCount} due` : ''}
@@ -67,7 +67,7 @@ export const SavedWords: React.FC<SavedWordsProps> = ({ words, loading, onDelete
                     learnLocale={localeFor(word.learnLanguage)}
                     imageDataUrl={word.imageDataUrl}
                     footer={
-                        <div className="flex items-center justify-between mt-3 text-[11px] text-slate-600" style={MONO}>
+                        <div className="flex items-center justify-between mt-3 text-xs text-slate-600" style={MONO}>
                             <span>{word.learnLanguage} · {word.srs.reps ? `reviewed ${word.srs.reps}×` : 'new'}</span>
                             {confirming === word.id ? (
                                 <span className="flex items-center gap-2">
