@@ -1,5 +1,6 @@
 import React, { useState, useRef, useCallback, useEffect, Suspense, lazy } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
+import { MicResampler } from '../utils/micResampler';
 import { startLiveSession, createBlob, prefetchLiveConnection, kickoffPrompt } from '../services/geminiService';
 import { decode, decodeAudioData, encodeWAV } from '../utils/audioUtils';
 import { TranscriptionEntry } from '../types';
@@ -599,8 +600,8 @@ const Conversation: React.FC = () => {
                 loadUserContextQuickly(user.uid).then(v => { addDebugLog(`Profile ready (${v.length} chars)`); return v; }),
                 navigator.mediaDevices.getUserMedia({
                     audio: {
+                        // Full quality on purpose: MicResampler does the 16 kHz conversion.
                         channelCount: 1,
-                        sampleRate: 16000,
                         // Without echo cancellation the tutor hears itself through the speakers and keeps interrupting itself.
                         echoCancellation: true,
                         noiseSuppression: true,
@@ -619,6 +620,8 @@ const Conversation: React.FC = () => {
             addDebugLog(`AudioContexts resumed (In: ${inputAudioContextRef.current!.state}, Out: ${outputAudioContextRef.current!.state})`);
 
             mediaStreamSourceRef.current = inputAudioContextRef.current.createMediaStreamSource(stream);
+
+            const resampler = new MicResampler(inputAudioContextRef.current.sampleRate);
 
             // ─── Shared audio processing callback ───
             const processAudioChunk = (inputData: Float32Array) => {
@@ -642,7 +645,7 @@ const Conversation: React.FC = () => {
 
                 if (inputAudioContextRef.current) {
                     const currentSampleRate = inputAudioContextRef.current.sampleRate;
-                    const pcmBlob = createBlob(inputData, currentSampleRate);
+                    const pcmBlob = createBlob(inputData, currentSampleRate, resampler);
                     sessionPromiseRef.current?.then((session) => {
                         try {
                             session.sendRealtimeInput({ media: pcmBlob });

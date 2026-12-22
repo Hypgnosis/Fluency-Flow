@@ -1,4 +1,6 @@
 import { encode, pcmTo16kInt16 } from '../utils/audioUtils';
+import type { MicResampler } from '../utils/micResampler';
+import { liveLanguageCode, spokenLanguageCodes } from './languages';
 import { authHeaders } from './genaiClient';
 import { endLease, handlePaymentRequired, isBillingRefusal } from './billing';
 import type { LivePurpose } from './billing/plans';
@@ -59,9 +61,10 @@ export interface LiveTools {
 
 /**
  * Creates a Blob-compatible object for sending audio data.
+ * For a live microphone, pass the stream's own MicResampler so its chunks join up cleanly.
  */
-export function createBlob(data: Float32Array, inputSampleRate: number): { data: string; mimeType: string } {
-  const int16 = pcmTo16kInt16(data, inputSampleRate);
+export function createBlob(data: Float32Array, inputSampleRate: number, resampler?: MicResampler): { data: string; mimeType: string } {
+  const int16 = resampler ? resampler.process(data) : pcmTo16kInt16(data, inputSampleRate);
   return {
     data: encode(new Uint8Array(int16.buffer)),
     mimeType: 'audio/pcm;rate=16000',
@@ -149,9 +152,14 @@ HOW TO TALK
 
 ${levelGuide}
 
+LISTENING
+- They are speaking ${language} with a learner's accent, or sometimes ${nativeLanguage}. Expect words that make sense as a reply to what you just said.
+- If what you heard is close to an ordinary reply, take it as that reply. Asked how they are, "very well" is far more likely than an odd word that sounds similar.
+- If you are not sure what they said, ask them to say it again. Never guess, and never tell them they said a word you are unsure about.
+
 CORRECTIONS
 - When they make a mistake, say their sentence back the right way, then give the reason in a few words${level === 'Advanced' ? '' : ` of ${nativeLanguage}`}. Correct only the most important mistake in each turn.
-- If a word was clearly mispronounced, say it slowly once and invite them to repeat it.
+- Only correct pronunciation when you clearly heard the mistake. Then say it slowly once and invite them to repeat it.
 
 KEEP IT GOING
 - Talk about their day, their interests, or a simple role-play (ordering at a café, asking for directions, checking into a hotel). Introduce one or two useful new words at a time.
@@ -205,7 +213,11 @@ export async function startLiveSession(
     .filter(Boolean)
     .join('\n\n');
 
-  const setupFor = (model: string) => ({
+  const spoken = spokenLanguageCodes(language, nativeLanguage);
+  const voiceLanguage = liveLanguageCode(language);
+
+  /** `hints` names the languages in use; without it Gemini guesses, and new voices assume US English. */
+  const setupFor = (model: string, hints: boolean) => ({
     setup: {
       model: `models/${model}`,
       generationConfig: {
@@ -215,13 +227,15 @@ export async function startLiveSession(
             prebuiltVoiceConfig: {
               voiceName: voiceName
             }
-          }
+          },
+          // The 2.5 voices choose their language by themselves and reject this field.
+          ...(hints && voiceLanguage && !model.startsWith('gemini-2.') ? { languageCode: voiceLanguage } : {}),
         }
       },
       systemInstruction: {
         parts: [{ text: systemInstruction }]
       },
-      inputAudioTranscription: {},
+      inputAudioTranscription: hints && spoken.length ? { languageCodes: spoken } : {},
       outputAudioTranscription: {},
       // Live re-bills the whole conversation on every turn, so without this a session's cost per
       // minute keeps growing. Tested on 3.8-live; do not combine with sessionResumption (no replies).
@@ -235,7 +249,7 @@ export async function startLiveSession(
   type Attempt = { session: LiveSession } | { failure: string };
 
   /** Opens one WebSocket for `model`. Resolves with the session, or with why it failed before setup. */
-  const attempt = async (model: string): Promise<Attempt> => {
+  const attempt = async (model: string, hints: boolean): Promise<Attempt> => {
     // Throws (no retry) if we cannot get a URL/token, e.g. signed out or server not configured.
     const wsUrl = await takeLiveWebSocketUrl();
 
@@ -249,7 +263,7 @@ export async function startLiveSession(
 
       ws.onopen = () => {
         console.log('[GLOSSOS] [OK] WebSocket OPEN — sending setup...');
-        ws.send(JSON.stringify(setupFor(model)));
+        ws.send(JSON.stringify(setupFor(model, hints)));
       };
 
       ws.onmessage = async (event: MessageEvent) => {
@@ -334,7 +348,13 @@ export async function startLiveSession(
 
   let lastFailure = '';
   for (const model of liveModelOrder()) {
-    const result = await attempt(model);
+    let result = await attempt(model, true);
+    // If the language hints were refused, try this model without them before falling back to a
+    // weaker one. Any other failure (such as a missing model) goes straight to the next model.
+    if ('failure' in result && /^1007|^1008.*(languag|transcri|not implemented)/i.test(result.failure) && (spoken.length || voiceLanguage)) {
+      console.warn(`[GLOSSOS] Live model ${model} refused the language hints (${result.failure}); retrying without them`);
+      result = await attempt(model, false);
+    }
     if ('session' in result) return result.session;
     lastFailure = result.failure;
     console.warn(`[GLOSSOS] Live model ${model} could not start (${lastFailure}); trying the next one`);
