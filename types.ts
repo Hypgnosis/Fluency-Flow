@@ -16,4 +16,4 @@ export interface TranscriptionEntry {
 export type { PhoneticFeedback, PronunciationAnalysis, PhonemeGuide } from './types/phonetics';
 
 // Re-export vision types
-export type { VocabularyCard, VisionAnalysisResult, CameraState } from './types/vision';
+export type { VocabularyCard, CameraState } from './types/vision';

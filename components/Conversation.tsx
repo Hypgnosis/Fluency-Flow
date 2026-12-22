@@ -5,7 +5,7 @@ import { TranscriptionEntry, VocabularyCard } from '../types';
 import { useAuth, AuthModal } from './AuthModal';
 import { saveSession, loadUserContext } from '../services/sessionManager';
 import { createMockPhoneticAnalysis } from '../services/phoneticAnalysis';
-import { analyzeImageForVocabulary } from '../services/visionService';
+import { VisionError, analyzeImageForVocabulary } from '../services/visionService';
 import { shouldGenerateImage, generateSceneImage } from '../services/imageGenerationService';
 import { PLACES, Place } from '../data/places';
 import { CameraCapture } from './CameraCapture';
@@ -158,15 +158,14 @@ const Conversation: React.FC<ConversationProps> = ({ view, onViewChange, onActiv
         setError(null);
 
         try {
-            const result = await analyzeImageForVocabulary(imageDataUrl, selectedLanguage);
-            setVocabularyCards(prev => [result.vocabularyCard, ...prev]);
+            const card = await analyzeImageForVocabulary(imageDataUrl, selectedLanguage, nativeLanguage);
+            setVocabularyCards(prev => [card, ...prev]);
         } catch (err) {
-            console.error('Vision analysis error:', err);
-            setError('That photo didn’t work. Try again with one clear object.');
+            setError(err instanceof VisionError ? err.message : 'We couldn’t read that photo. Please try again.');
         } finally {
             setIsAnalyzingImage(false);
         }
-    }, [selectedLanguage]);
+    }, [selectedLanguage, nativeLanguage]);
 
     const handlePracticeCard = useCallback((cardId: string) => {
         const card = vocabularyCards.find(c => c.id === cardId);

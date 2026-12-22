@@ -98,17 +98,19 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({ onCapture, onClose
         const video = videoRef.current;
         const canvas = canvasRef.current;
 
-        if (!video || !canvas) return;
+        if (!video || !canvas || !video.videoWidth) return;
 
-        // Set canvas dimensions to match video
-        canvas.width = video.videoWidth;
-        canvas.height = video.videoHeight;
+        // The preview is cropped to fill the screen, so take the centre square the learner
+        // actually sees around the frame. 1024px is plenty to recognize an object.
+        const scale = Math.max(video.clientWidth / video.videoWidth, video.clientHeight / video.videoHeight);
+        const side = Math.min(video.clientWidth, video.clientHeight) / scale;
+        canvas.width = canvas.height = Math.min(1024, Math.round(side));
 
         // Draw current video frame to canvas
         const ctx = canvas.getContext('2d');
         if (!ctx) return;
 
-        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        ctx.drawImage(video, (video.videoWidth - side) / 2, (video.videoHeight - side) / 2, side, side, 0, 0, canvas.width, canvas.height);
 
         // Get image data as base64
         const imageDataUrl = canvas.toDataURL('image/jpeg', 0.9);

@@ -1,130 +1,93 @@
-import { VocabularyCard, VisionAnalysisResult } from '../types';
+import { ApiError, GoogleGenAI, ThinkingLevel } from '@google/genai';
+import { VocabularyCard } from '../types';
 
-const MODEL_NAME = 'gemini-2.0-flash-exp'; // Use multimodal model
+const MODEL = 'gemini-3.8-flash';
+const TIMEOUT_MS = 30_000;
 
-/**
- * Analyzes an image using Gemini Vision API to identify objects and generate vocabulary
- */
+/** An error whose message is written for the learner. */
+export class VisionError extends Error {}
+
+const SCHEMA = {
+    type: 'object',
+    properties: {
+        found: { type: 'boolean', description: 'False if the photo is too dark, blurry or empty to name one thing with confidence.' },
+        word: { type: 'string', description: 'The everyday word in the target language, without an article.' },
+        translation: { type: 'string', description: 'The same word in the learner’s own language.' },
+        pronunciation: { type: 'string', description: 'IPA without slashes. For Japanese use romaji, for Chinese pinyin with tone marks, for Korean revised romanization.' },
+        exampleSentence: { type: 'string', description: 'One short, natural sentence in the target language that uses the word.' },
+        partOfSpeech: { type: 'string', description: 'In lowercase, in the learner’s own language. Include the gender if the language has one, e.g. "feminine noun".' },
+        difficulty: { type: 'string', enum: ['beginner', 'intermediate', 'advanced'] },
+    },
+    required: ['found', 'word', 'translation', 'pronunciation', 'exampleSentence', 'partOfSpeech', 'difficulty'],
+};
+
+const prompt = (target: string, native: string) => `This photo was taken by someone learning ${target}. Their own language is ${native}.
+Name the single main object at the centre of the photo and make a vocabulary card for it.
+- Name the object itself, not its brand, its background or any text printed on it.
+- Be as specific as an ordinary speaker would be: "mug" rather than "container", "dog" rather than a rare breed name.
+- If the main subject is a person, never identify them. Name something they are wearing or holding, or use the general word for a person.
+- If you cannot tell what the object is, set found to false and leave the other text empty. Do not guess.`;
+
+function toVisionError(err: unknown): VisionError {
+    if (err instanceof VisionError) return err;
+    if (err instanceof ApiError) {
+        if (err.status === 429) return new VisionError('Too many photos right now. Wait a minute, then try again.');
+        if (err.status === 401 || err.status === 403 || (err.status === 400 && /api key/i.test(err.message))) return new VisionError('The camera’s access was rejected. Check the Gemini API key setting.');
+        return new VisionError('Word recognition is unavailable right now. Please try again shortly.');
+    }
+    if (typeof navigator !== 'undefined' && !navigator.onLine) return new VisionError('You seem to be offline. Check your connection and try again.');
+    return new VisionError('We couldn’t read that photo. Please try again.');
+}
+
+/** Names the object in a photo and returns a vocabulary card for it. Throws VisionError. */
 export async function analyzeImageForVocabulary(
     imageDataUrl: string,
-    targetLanguage: string
-): Promise<VisionAnalysisResult> {
-    if (!process.env.API_KEY) {
-        throw new Error("API_KEY environment variable not set");
-    }
+    targetLanguage: string,
+    nativeLanguage: string
+): Promise<VocabularyCard> {
+    const apiKey = process.env.API_KEY;
+    if (!apiKey) throw new VisionError('The camera isn’t set up yet: the Gemini API key is missing.');
 
-    // For now, use mock data since vision API integration needs specific setup
-    // In production, this would call Gemini's multimodal model
-    console.log('Using mock vision analysis for development');
-    return createMockVisionAnalysis(imageDataUrl, targetLanguage);
+    const image = imageDataUrl.match(/^data:(image\/[\w.+-]+);base64,(.+)$/);
+    if (!image) throw new VisionError('We couldn’t read that photo. Please try again.');
 
-    /* 
-    Production implementation would look like:
-    
-    import { GoogleGenAI } from "@google/genai";
-    const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
-    
-    // Convert data URL to base64 (remove prefix)
-    const base64Data = imageDataUrl.split(',')[1];
-  
-    const prompt = `Analyze this image and identify the main object...`;
-  
-    const result = await ai.models.generateContent({
-      model: MODEL_NAME,
-      contents: [
-        { text: prompt },
-        { inlineData: { mimeType: ' image/jpeg', data: base64Data } }
-      ]
-    });
-  
-    // Parse JSON response...
-    */
-}
+    try {
+        const response = await new GoogleGenAI({ apiKey }).models.generateContent({
+            model: MODEL,
+            contents: [{
+                role: 'user',
+                parts: [
+                    { inlineData: { mimeType: image[1], data: image[2] } },
+                    { text: prompt(targetLanguage, nativeLanguage) },
+                ],
+            }],
+            config: {
+                responseMimeType: 'application/json',
+                responseJsonSchema: SCHEMA,
+                thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+                abortSignal: AbortSignal.timeout(TIMEOUT_MS),
+            },
+        });
 
-/**
- * Mock vision analysis for testing (when API not available)
- */
-export function createMockVisionAnalysis(
-    imageDataUrl: string,
-    targetLanguage: string
-): VisionAnalysisResult {
-    const mockObjects = {
-        Spanish: {
-            word: 'manzana',
-            translation: 'apple',
-            pronunciation: 'man-θa-na',
-            exampleSentence: 'Me gusta comer una manzana roja.',
-            partOfSpeech: 'noun',
-            difficulty: 'beginner' as const
-        },
-        French: {
-            word: 'pomme',
-            translation: 'apple',
-            pronunciation: 'pɔm',
-            exampleSentence: 'Je mange une pomme.',
-            partOfSpeech: 'noun',
-            difficulty: 'beginner' as const
-        },
-        German: {
-            word: 'Apfel',
-            translation: 'apple',
-            pronunciation: 'ˈapfəl',
-            exampleSentence: 'Der Apfel ist rot.',
-            partOfSpeech: 'noun',
-            difficulty: 'beginner' as const
-        },
-        Japanese: {
-            word: 'りんご',
-            translation: 'apple',
-            pronunciation: 'ringo',
-            exampleSentence: 'りんごが好きです。',
-            partOfSpeech: 'noun',
-            difficulty: 'beginner' as const
+        const result = JSON.parse(response.text ?? '');
+        if (!result.found || !result.word?.trim() || !result.translation?.trim()) {
+            throw new VisionError('We couldn’t tell what that is. Move closer, find more light, and try again.');
         }
-    };
 
-    const mockData = mockObjects[targetLanguage as keyof typeof mockObjects] || mockObjects.Spanish;
-
-    const card: VocabularyCard = {
-        id: `vocab_${Date.now()}`,
-        word: mockData.word,
-        translation: mockData.translation,
-        pronunciation: mockData.pronunciation,
-        exampleSentence: mockData.exampleSentence,
-        imageDataUrl: imageDataUrl,
-        partOfSpeech: mockData.partOfSpeech,
-        difficulty: mockData.difficulty,
-        timestamp: Date.now(),
-        language: targetLanguage
-    };
-
-    return {
-        detectedObjects: ['apple', 'fruit'],
-        primaryObject: 'apple',
-        vocabularyCard: card,
-        confidence: 0.92,
-        context: 'A common fruit, great for beginner vocabulary'
-    };
-}
-
-/**
- * Batch analyze multiple images
- */
-export async function analyzeBatchImages(
-    images: string[],
-    targetLanguage: string
-): Promise<VisionAnalysisResult[]> {
-    const results: VisionAnalysisResult[] = [];
-
-    for (const image of images) {
-        try {
-            const result = await analyzeImageForVocabulary(image, targetLanguage);
-            results.push(result);
-        } catch (error) {
-            console.error('Batch analysis error for image:', error);
-            // Continue with other images
-        }
+        return {
+            id: `vocab_${crypto.randomUUID()}`,
+            word: result.word.trim(),
+            translation: result.translation.trim(),
+            pronunciation: result.pronunciation?.trim().replace(/^[/[]|[/\]]$/g, '') || undefined,
+            exampleSentence: result.exampleSentence?.trim() || undefined,
+            partOfSpeech: result.partOfSpeech?.trim() || undefined,
+            difficulty: result.difficulty,
+            imageDataUrl,
+            timestamp: Date.now(),
+            language: targetLanguage,
+        };
+    } catch (err) {
+        console.error('[GLOSSOS] Vision error:', err);
+        throw toVisionError(err);
     }
-
-    return results;
 }
