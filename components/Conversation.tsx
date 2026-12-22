@@ -1,5 +1,6 @@
 import React, { useState, useRef, useCallback, useEffect } from 'react';
 import { startLiveSession, createBlob } from '../services/geminiService';
+import { MicResampler } from '../utils/micResampler';
 import { decode, decodeAudioData, encodeWAV } from '../utils/audioUtils';
 import { TranscriptionEntry, VocabularyCard } from '../types';
 import { useAuth, AuthModal } from './AuthModal';
@@ -492,8 +493,12 @@ const Conversation: React.FC<ConversationProps> = ({ view, onViewChange, onActiv
 
             const stream = await navigator.mediaDevices.getUserMedia({
                 audio: {
+                    // Full quality on purpose: MicResampler does the 16 kHz conversion.
                     channelCount: 1,
-                    sampleRate: 16000,
+                    // Without this the tutor hears itself through the speakers.
+                    echoCancellation: true,
+                    noiseSuppression: true,
+                    autoGainControl: true,
                 },
             }).catch((micErr) => {
                 throw new Error('Glossos needs your microphone. Allow it in your browser settings, then try again.');
@@ -507,6 +512,7 @@ const Conversation: React.FC<ConversationProps> = ({ view, onViewChange, onActiv
             addDebugLog(`AudioContexts resumed (In: ${inputAudioContextRef.current!.state}, Out: ${outputAudioContextRef.current!.state})`);
 
             mediaStreamSourceRef.current = inputAudioContextRef.current.createMediaStreamSource(stream);
+            const resampler = new MicResampler(inputAudioContextRef.current.sampleRate);
             // Reduced buffer size to 2048 for lower latency (approx 40-50ms at 48k)
             scriptProcessorRef.current = inputAudioContextRef.current.createScriptProcessor(2048, 1, 1);
 
@@ -527,7 +533,7 @@ const Conversation: React.FC<ConversationProps> = ({ view, onViewChange, onActiv
                 if (inputAudioContextRef.current) {
                     // Pass actual sample rate so createBlob can downsample to 16k if needed
                     const currentSampleRate = inputAudioContextRef.current.sampleRate;
-                    const pcmBlob = createBlob(inputData, currentSampleRate);
+                    const pcmBlob = createBlob(inputData, currentSampleRate, resampler);
                     sessionPromiseRef.current?.then((session) => {
                         try {
                             session.sendRealtimeInput({ media: pcmBlob });

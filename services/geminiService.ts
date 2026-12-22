@@ -1,7 +1,8 @@
 import { encode, pcmTo16kInt16 } from '../utils/audioUtils';
-import { Modality } from '@google/genai';
+import type { MicResampler } from '../utils/micResampler';
+import { liveLanguageCode, spokenLanguageCodes } from '../data/languages';
 
-const MODEL_NAME = 'gemini-2.5-flash-native-audio-preview-12-2025';
+const MODEL_NAME = 'gemini-3.8-live';
 const API_VERSION = 'v1beta';
 
 export interface GeminiCallbacks {
@@ -19,9 +20,10 @@ export interface LiveSession {
 
 /**
  * Creates a Blob-compatible object for sending audio data.
+ * For a live microphone, pass the stream's own MicResampler so its chunks join up cleanly.
  */
-export function createBlob(data: Float32Array, inputSampleRate: number): { data: string; mimeType: string } {
-  const int16 = pcmTo16kInt16(data, inputSampleRate);
+export function createBlob(data: Float32Array, inputSampleRate: number, resampler?: MicResampler): { data: string; mimeType: string } {
+  const int16 = resampler ? resampler.process(data) : pcmTo16kInt16(data, inputSampleRate);
   return {
     data: encode(new Uint8Array(int16.buffer)),
     mimeType: 'audio/pcm;rate=16000',
@@ -62,7 +64,7 @@ export function startLiveSession(
   const phoneticInstructions = `
 
 PRONUNCIATION FEEDBACK REQUIREMENTS:
-When you detect pronunciation issues, provide detailed phonetic analysis:
+Only correct pronunciation when you clearly heard the mistake. When you did, provide detailed phonetic analysis:
 1. Identify the specific phoneme(s) that need improvement
 2. Explain what went wrong
 3. Describe the correct tongue and mouth positioning in simple terms
@@ -77,6 +79,14 @@ Also provide:
 - What they did well (strengths)
 - Quick improvement tips (2-3 actionable points)
 - Overall accuracy percentage if possible
+`;
+
+  const listeningInstructions = `
+
+LISTENING:
+- They are speaking ${language} with a learner's accent, or sometimes ${nativeLanguage}. Expect words that make sense as a reply to what you just said.
+- If what you heard is close to an ordinary reply, take it as that reply. Asked how they are, "very well" is far more likely than an odd word that sounds similar.
+- If you are not sure what they said, ask them to say it again. Never guess, and never tell them they said a word you are unsure about.
 `;
 
   const situationalSceneInstructions = `
@@ -104,19 +114,24 @@ This creates an immersive experience where the learner can connect words to real
   const persona = 'You are Glossos, a warm, patient and quick-witted conversation tutor.';
 
   const baseInstruction = language === nativeLanguage
-    ? `${persona} The user wants to polish ${language}, their native language. Focus on advanced vocabulary, public speaking and expressive range. Level: ${proficiencyLevel}. ${selectedLevelInstruction} Keep your responses concise.${phoneticInstructions}${situationalSceneInstructions}`
-    : `${persona} The user is a ${nativeLanguage} speaker learning ${language}. Level: ${proficiencyLevel}. ${selectedLevelInstruction} You must speak ONLY in ${language}, even if the user speaks ${nativeLanguage} (unless explaining a complex concept or translating for a Beginner). If the user gets stuck, explain in ${nativeLanguage}. Keep your responses concise, and ask questions to keep the conversation moving. ${proficiencyLevel === 'Advanced' ? `Open with a natural, idiomatic greeting in ${language}. Do not offer help or simplification.` : `Open with a simple, friendly greeting in ${language}.`} ${phoneticInstructions}${situationalSceneInstructions}`;
+    ? `${persona} The user wants to polish ${language}, their native language. Focus on advanced vocabulary, public speaking and expressive range. Level: ${proficiencyLevel}. ${selectedLevelInstruction} Keep your responses concise.${listeningInstructions}${phoneticInstructions}${situationalSceneInstructions}`
+    : `${persona} The user is a ${nativeLanguage} speaker learning ${language}. Level: ${proficiencyLevel}. ${selectedLevelInstruction} You must speak ONLY in ${language}, even if the user speaks ${nativeLanguage} (unless explaining a complex concept or translating for a Beginner). If the user gets stuck, explain in ${nativeLanguage}. Keep your responses concise, and ask questions to keep the conversation moving. ${proficiencyLevel === 'Advanced' ? `Open with a natural, idiomatic greeting in ${language}. Do not offer help or simplification.` : `Open with a simple, friendly greeting in ${language}.`} ${listeningInstructions}${phoneticInstructions}${situationalSceneInstructions}`;
 
   const systemInstruction = userContext
     ? `${baseInstruction}\n\n${userContext}`
     : baseInstruction;
 
-  return new Promise<LiveSession>((resolve, reject) => {
+  const spoken = spokenLanguageCodes(language, nativeLanguage);
+  const voiceLanguage = liveLanguageCode(language);
+
+  /** `hints` names the languages in use; without it Gemini guesses, and the voice assumes US English. */
+  const connect = (hints: boolean) => new Promise<LiveSession>((resolve, reject) => {
     try {
       const wsUrl = `wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.${API_VERSION}.GenerativeService.BidiGenerateContent?key=${apiKey}`;
 
       console.log('[GLOSSOS] Opening WebSocket connection...');
       const ws = new WebSocket(wsUrl);
+      let ready = false;
 
       ws.onopen = () => {
         console.log('[GLOSSOS] ✅ WebSocket OPEN — sending setup...');
@@ -132,13 +147,14 @@ This creates an immersive experience where the learner can connect words to real
                   prebuiltVoiceConfig: {
                     voiceName: voiceName
                   }
-                }
+                },
+                ...(hints && voiceLanguage ? { languageCode: voiceLanguage } : {}),
               }
             },
             systemInstruction: {
               parts: [{ text: systemInstruction }]
             },
-            inputAudioTranscription: {},
+            inputAudioTranscription: hints && spoken.length ? { languageCodes: spoken } : {},
             outputAudioTranscription: {},
           }
         };
@@ -164,6 +180,7 @@ This creates an immersive experience where the learner can connect words to real
         // If this is the setupComplete message, resolve the session
         if (data.setupComplete !== undefined) {
           console.log('[GLOSSOS] ✅ Setup complete — session ready!');
+          ready = true;
           callbacks.onOpen();
 
           const session: LiveSession = {
@@ -171,10 +188,10 @@ This creates an immersive experience where the learner can connect words to real
               if (ws.readyState !== WebSocket.OPEN) return;
               const msg = {
                 realtimeInput: {
-                  mediaChunks: [{
+                  audio: {
                     data: params.media.data,
                     mimeType: params.media.mimeType,
-                  }]
+                  }
                 }
               };
               ws.send(JSON.stringify(msg));
@@ -185,13 +202,7 @@ This creates an immersive experience where the learner can connect words to real
                 return;
               }
               const msg = {
-                clientContent: {
-                  turns: [{
-                    role: 'user',
-                    parts: [{ text: text }]
-                  }],
-                  turnComplete: true
-                }
+                realtimeInput: { text }
               };
               console.log('[GLOSSOS] Sending text to Gemini:', JSON.stringify(msg));
               ws.send(JSON.stringify(msg));
@@ -217,6 +228,12 @@ This creates an immersive experience where the learner can connect words to real
 
       ws.onclose = (e: CloseEvent) => {
         console.log('[GLOSSOS] 🔌 WebSocket closed:', e.code, e.reason);
+        // The language hints may have been refused: try once more without them.
+        if (!ready && hints && (e.code === 1007 || (e.code === 1008 && /languag|transcri|not implemented/i.test(e.reason)))) {
+          console.warn('[GLOSSOS] Retrying without language hints');
+          connect(false).then(resolve, reject);
+          return;
+        }
         callbacks.onClose(e);
       };
 
@@ -224,4 +241,6 @@ This creates an immersive experience where the learner can connect words to real
       reject(err);
     }
   });
+
+  return connect(true);
 }

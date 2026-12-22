@@ -26,6 +26,20 @@ export const LANGUAGES: Language[] = [
 export const getLanguage = (name: string): Language =>
     LANGUAGES.find(l => l.name === name) ?? LANGUAGES[0];
 
+/** Codes Gemini Live uses where they differ from `tag`. It does not list Yucatec Mayan at all. */
+const LIVE_CODES: Record<string, string | undefined> = { zh: 'zh-Hans', pt: 'pt-BR', yua: undefined };
+
+export const liveLanguageCode = (name: string): string | undefined => {
+    const tag = LANGUAGES.find(l => l.name === name)?.tag;
+    return tag && tag in LIVE_CODES ? LIVE_CODES[tag] : tag;
+};
+
+/** The languages a learner may speak in a session. Empty if any of them cannot be named to Gemini. */
+export const spokenLanguageCodes = (learning: string, native: string): string[] => {
+    const codes = [...new Set([learning, native])].map(liveLanguageCode);
+    return codes.every((c): c is string => !!c) ? codes : [];
+};
+
 export const LEVELS = [
     { value: 'Beginner', label: 'a beginner' },
     { value: 'Intermediate', label: 'an intermediate' },
