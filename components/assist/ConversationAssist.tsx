@@ -4,7 +4,7 @@ import {
     ConversationListener, getAssistHelp, type AssistHelp, type ReplyIdea, type Speaker,
 } from '../../services/conversationAssist';
 import { speak, stopSpeaking } from '../../services/speech';
-import { localeFor, spokenLanguageCodes } from '../../services/languages';
+import { localeFor } from '../../services/languages';
 import { languageMeta } from '../shell/LearningSettings';
 import { Icon } from '../ui/Icon';
 import { Badge, Button, Card, Eyebrow, IconButton, Spinner, cx } from '../ui/primitives';
@@ -53,14 +53,15 @@ export default function ConversationAssist({ nativeLanguage, learnLanguage, leve
 
     const update = (id: number, patch: Partial<Item>) => setItems(prev => prev.map(it => it.id === id ? { ...it, ...patch } : it));
 
-    const helpFor = useCallback(async (id: number, text: string, forceSpeaker?: Speaker) => {
-        const done = itemsRef.current.filter(it => it.id !== id && it.state === 'done' && it.speaker);
+    const helpFor = useCallback(async (id: number, text: string, forceSpeaker?: Speaker, confirmed = false) => {
+        const done = itemsRef.current.filter(it => it.id !== id && it.state === 'done' && it.speaker && it.help?.kind !== 'background' && it.help?.kind !== 'unclear');
         const lastThem = [...done].reverse().find(it => it.speaker === 'them');
         update(id, { state: 'thinking' });
         try {
             const help = await getAssistHelp(text, {
                 nativeLanguage, learnLanguage, level,
                 history: done.map(it => ({ speaker: it.speaker!, text: it.text })),
+                confirmed: confirmed || !!forceSpeaker,
                 lastReplies: forceSpeaker ? [] : (lastThem?.help?.replies.map(r => r.text) ?? []),
             });
             const speaker = forceSpeaker ?? help.speaker;
@@ -94,7 +95,7 @@ export default function ConversationAssist({ nativeLanguage, learnLanguage, leve
             onSentence,
             onLevel: v => { levelRef.current = v; },
             onError: msg => { setError(msg); stop(); },
-        }, spokenLanguageCodes(learnLanguage, nativeLanguage));
+        }, learnLanguage, nativeLanguage);
         listenerRef.current = listener;
         try {
             await listener.start();
@@ -117,7 +118,7 @@ export default function ConversationAssist({ nativeLanguage, learnLanguage, leve
         setSpeakingKey(key);
         listenerRef.current?.setPaused(true);
         const id = ++nextId.current;
-        setItems(prev => [...prev, { id, text: reply.text, speaker: 'me', state: 'done', help: { speaker: 'me', translation: reply.meaning, replies: [] } }]);
+        setItems(prev => [...prev, { id, text: reply.text, speaker: 'me', state: 'done', help: { kind: 'conversation', speaker: 'me', translation: reply.meaning, replies: [] } }]);
         try {
             await speak(reply.text, learnLocale);
         } finally {
@@ -145,7 +146,9 @@ export default function ConversationAssist({ nativeLanguage, learnLanguage, leve
                             <AnimatePresence initial={false}>
                                 {items.map(item => (
                                     <motion.div key={item.id} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}>
-                                        {item.speaker === 'me'
+                                        {item.help?.kind === 'background'
+                                            ? <BackgroundLine text={item.text} onUse={() => void helpFor(item.id, item.text, undefined, true)} />
+                                            : item.speaker === 'me'
                                             ? <MyLine item={item} onSwitch={() => switchSpeaker(item)} />
                                             : <TheirLine
                                                 item={item}
@@ -210,7 +213,7 @@ export default function ConversationAssist({ nativeLanguage, learnLanguage, leve
                     )}
                 </div>
                 <p className="mt-2.5 text-center text-xs text-slate-500">
-                    {listening ? 'Put your phone between you and the person you are talking to.' : 'Audio is sent to Google Gemini to transcribe it. Glossos does not save it.'}
+                    {listening ? 'Put your phone close to the person you are talking to, away from speakers playing music.' : 'Audio is sent to Google Gemini to transcribe it. Glossos does not save it.'}
                 </p>
             </div>
 
@@ -315,7 +318,7 @@ const TheirLine: React.FC<{
 }> = ({ item, speakingKey, onRetry, onSwitch, onSay, onShow }) => (
     <Card className="p-4 sm:p-5">
         <div className="flex items-center justify-between gap-2">
-            <Eyebrow>{item.speaker === 'them' ? 'They said' : 'Heard'}</Eyebrow>
+            <Eyebrow>{item.help?.kind === 'unclear' ? 'Not sure I heard this right' : item.speaker === 'them' ? 'They said' : 'Heard'}</Eyebrow>
             {item.state === 'done' && (
                 <button type="button" onClick={onSwitch} className="flex items-center gap-1 rounded-full px-2 py-1 text-xs font-medium text-slate-500 transition-colors hover:bg-white/[0.05] hover:text-slate-300">
                     <Icon name="swap" size={12} /> It was me
@@ -335,7 +338,7 @@ const TheirLine: React.FC<{
         )}
         {item.help && (
             <>
-                <p className="mt-1.5 text-[15px] leading-relaxed text-slate-300">{item.help.translation}</p>
+                <p className="mt-1.5 text-[15px] leading-relaxed text-slate-300">{item.help.translation || "Ask them to say it again."}</p>
                 {item.help.tip && (
                     <p className="mt-3 flex items-start gap-2 rounded-xl bg-gold-500/[0.06] px-3 py-2 text-sm text-fair">
                         <Icon name="sparkles" size={14} className="mt-0.5 shrink-0" /> {item.help.tip}
@@ -343,7 +346,7 @@ const TheirLine: React.FC<{
                 )}
                 {item.help.replies.length > 0 && (
                     <div className="mt-4">
-                        <Eyebrow className="text-fair/80">You could say</Eyebrow>
+                        <Eyebrow className="text-fair/80">{item.help.kind === 'unclear' ? 'You could ask' : 'You could say'}</Eyebrow>
                         <div className="mt-2 space-y-2">
                             {item.help.replies.map((r, i) => {
                                 const key = `${item.id}-${i}`;
@@ -368,6 +371,14 @@ const TheirLine: React.FC<{
             </>
         )}
     </Card>
+);
+
+/** A song, TV or strangers: set aside, but never hidden completely in case it was a mistake. */
+const BackgroundLine: React.FC<{ text: string; onUse: () => void }> = ({ text, onUse }) => (
+    <div className="flex items-center gap-3 px-4 text-sm text-slate-400">
+        <p className="min-w-0 flex-1 truncate">Background, ignored: “{text}”</p>
+        <button type="button" onClick={onUse} className="link min-h-11 shrink-0 text-white">Translate it</button>
+    </div>
 );
 
 const MyLine: React.FC<{ item: Item; onSwitch: () => void }> = ({ item, onSwitch }) => (

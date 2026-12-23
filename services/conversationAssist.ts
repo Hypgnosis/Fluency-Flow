@@ -10,6 +10,9 @@
 import { MicResampler } from '../utils/micResampler';
 import { createBlob, releaseLiveUrl, resolveLiveWebSocketUrl } from './geminiService';
 import { FAST_MODELS, generateWithFallback, lowLatencyThinking } from './genaiClient';
+import { showableWords } from './heardText';
+import { spokenLanguageCodes } from './languages';
+import { safeRepair } from './tutorSkills/turnReview';
 
 /**
  * Models for the reply help, best first. Suggestions are phrases the learner will say out loud,
@@ -19,6 +22,13 @@ export const HELP_MODELS = [...new Set(['gemini-3.5-flash', ...FAST_MODELS])];
 
 export const LISTENER_MODEL = 'gemini-3.1-flash-live-preview';
 export const LISTENER_INSTRUCTION = 'You are a silent transcription device placed in a room. You never speak and never reply to anything you hear: every response you give is empty silence. Do not greet, do not answer questions, do not comment.';
+
+/**
+ * How sure Gemini must be that someone is speaking. Measured 2026-12-23 with speech over music, crowds
+ * and singing: the default invented sentences ("¿Cómo te llamas?") from crowd noise and picked up
+ * lyrics; the low setting invented nothing, and still heard quiet voices and one-word answers.
+ */
+export const LISTENER_ACTIVITY = { automaticActivityDetection: { startOfSpeechSensitivity: 'START_SENSITIVITY_LOW' } };
 
 /** A sentence is finished when the transcriber goes quiet for this long (or ends its turn). */
 const SENTENCE_GAP_MS = 1200;
@@ -51,8 +61,13 @@ export class ConversationListener {
 
     private resampler?: MicResampler;
 
-    /** `languages`: codes of the languages people will speak, so other languages are not guessed. */
-    constructor(private cb: ListenerCallbacks, private languages: string[] = []) { }
+    /** Language codes told to Gemini, so it does not guess other languages. */
+    private hints: string[];
+
+    /** `learning` and `native` are the two languages people will speak. */
+    constructor(private cb: ListenerCallbacks, private learning: string, private native: string) {
+        this.hints = spokenLanguageCodes(learning, native);
+    }
 
     /** Must be called from a tap (audio needs a user gesture). */
     async start(): Promise<void> {
@@ -116,7 +131,8 @@ export class ConversationListener {
                     model: `models/${LISTENER_MODEL}`,
                     generationConfig: { responseModalities: ['AUDIO'] },
                     systemInstruction: { parts: [{ text: LISTENER_INSTRUCTION }] },
-                    inputAudioTranscription: this.languages.length ? { languageCodes: this.languages } : {},
+                    inputAudioTranscription: this.hints.length ? { languageCodes: this.hints } : {},
+                    realtimeInputConfig: LISTENER_ACTIVITY,
                 },
             }));
             ws.onmessage = ev => {
@@ -135,9 +151,9 @@ export class ConversationListener {
             };
             ws.onclose = ev => {
                 if (this.ws === ws) this.ws = null;
-                if (!ready && this.languages.length && (ev?.code === 1007 || ev?.code === 1008)) {
+                if (!ready && this.hints.length && (ev?.code === 1007 || ev?.code === 1008)) {
                     // The language hints were refused: listen without them.
-                    this.languages = [];
+                    this.hints = [];
                     this.connect().then(resolve, reject);
                     return;
                 }
@@ -164,18 +180,21 @@ export class ConversationListener {
 
     private onWords(chunk: string) {
         this.sentence += chunk;
-        this.cb.onPartial(this.sentence.trim());
+        this.cb.onPartial(this.words());
         if (this.gapTimer) clearTimeout(this.gapTimer);
         this.gapTimer = setTimeout(() => this.flush(), SENTENCE_GAP_MS);
     }
 
     private flush() {
         if (this.gapTimer) { clearTimeout(this.gapTimer); this.gapTimer = null; }
-        const text = this.sentence.trim();
+        const text = this.words();
         this.sentence = '';
-        if (text && /[\p{L}\p{N}]/u.test(text)) this.cb.onSentence(text);
+        if (text) this.cb.onSentence(text);
         else this.cb.onPartial('');
     }
+
+    /** What was heard, or '' if it is only noise or in an alphabet nobody here is using. */
+    private words(): string { return showableWords(this.sentence, [this.learning, this.native]); }
 }
 
 // ─── Help ─────────────────────────────────────────────────────────────────
@@ -191,9 +210,16 @@ export interface ReplyIdea {
     sounds?: string;
 }
 
+/**
+ * conversation: someone here said it. background: a song, TV or strangers, so it is set aside.
+ * unclear: it was probably misheard, so the app says so instead of guessing.
+ */
+export type HeardKind = 'conversation' | 'background' | 'unclear';
+
 export interface AssistHelp {
+    kind: HeardKind;
     speaker: Speaker;
-    /** What was most likely said, with obvious speech-recognition slips fixed (same as heard if fine). */
+    /** The sentence with one or two misheard words put right, only when that was needed and safe. */
     meant?: string;
     translation: string;
     replies: ReplyIdea[];
@@ -208,6 +234,8 @@ export interface AssistContext {
     history: { speaker: Speaker; text: string }[];
     /** Replies suggested for the previous sentence (the learner often says one of them). */
     lastReplies: string[];
+    /** The learner said this sentence belongs to the conversation, after it was set aside. */
+    confirmed?: boolean;
 }
 
 const normalize = (s: string) => s.toLocaleLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\p{L}\p{N}\s]/gu, '').replace(/\s+/g, ' ').trim();
@@ -229,6 +257,7 @@ export function matchesSuggestion(heard: string, replies: string[]): boolean {
 const HELP_SCHEMA = {
     type: 'OBJECT',
     properties: {
+        kind: { type: 'STRING', enum: ['conversation', 'background', 'unclear'] },
         meant: { type: 'STRING' },
         speaker: { type: 'STRING', enum: ['them', 'me'] },
         translation: { type: 'STRING' },
@@ -242,7 +271,7 @@ const HELP_SCHEMA = {
         },
         tip: { type: 'STRING' },
     },
-    required: ['meant', 'speaker', 'translation', 'replies'],
+    required: ['kind', 'meant', 'speaker', 'translation', 'replies'],
 };
 
 export function buildHelpPrompt(sentence: string, c: AssistContext): string {
@@ -255,12 +284,14 @@ ${recent}
 
 Just heard (from speech recognition, which can mishear words): "${sentence}"
 ${c.lastReplies.length ? `Replies we suggested last time: ${c.lastReplies.map(r => `"${r}"`).join(', ')}` : ''}
+${c.confirmed ? 'The learner confirmed that this sentence is part of the conversation.' : ''}
 
 Return JSON:
-- meant: what was most likely really said. Fix obvious speech-recognition slips using the situation (for example, a waiter asking "¿Quiere algo de oler?" almost certainly said "¿Quiere algo de beber?"). Keep the speaker's own grammar mistakes; only fix mishearings. If nothing needs fixing, repeat it exactly.
+- kind: "background" if it is not part of this conversation: song lyrics (poetic or romantic lines, rhymes, repeated phrases), radio, TV, announcements, or strangers talking about something unrelated. "unclear" if the words do not make sense as a sentence, or look like broken pieces, so they were probably misheard. Otherwise "conversation". A normal question, answer, greeting, price or direction is "conversation", even if it changes the subject or is a single word.
+- meant: copy the sentence exactly as heard. Change a word only if it makes no sense there and another word that SOUNDS almost the same clearly does ("algo de oler" from a waiter was "algo de beber"). Never add words, finish a sentence, or make it fit the conversation better. Keep the speaker's grammar mistakes. If unsure, copy it unchanged.
 - speaker: "me" or "them". It was the learner ("me") if it has learner mistakes (wrong verb forms or agreement, like "yo va"), mixes in ${c.nativeLanguage}, is very simple, or matches a suggested reply. It was the other person ("them") if it is fluent, natural ${c.learnLanguage}. Also use the flow: a line that answers the other person's last question is usually the learner's.
-- translation: "meant" in natural ${c.nativeLanguage}. If it is already in ${c.nativeLanguage}, give it in ${c.learnLanguage} instead.
-- replies: if speaker is "them", 3 short, natural, grammatically perfect things the learner could say next in ${c.learnLanguage}, fitting the conversation and their level${beginner ? ' (very simple: 2 to 6 words)' : ''}. Make them different (for example agree, decline or ask back). Each has "meaning" in ${c.nativeLanguage}${beginner ? ` and "sounds": how it is pronounced, spelled simply for a ${c.nativeLanguage} speaker` : ''}. If speaker is "me", return an empty list.
+- translation: "meant" in natural ${c.nativeLanguage}, saying only what the words say. Never add or guess anything. If it is already in ${c.nativeLanguage}, give it in ${c.learnLanguage} instead.
+- replies: if speaker is "them", 3 short, natural, grammatically perfect things the learner could say next in ${c.learnLanguage}, fitting the conversation and their level${beginner ? ' (very simple: 2 to 6 words)' : ''}. Make them different (for example agree, decline or ask back). Each has "meaning" in ${c.nativeLanguage}${beginner ? ` and "sounds": how it is pronounced, spelled simply for a ${c.nativeLanguage} speaker` : ''}. If speaker is "me" or kind is "background", return an empty list. If kind is "unclear", give polite ways to ask them to repeat or speak more slowly.
 - tip: optional, at most 14 words in ${c.nativeLanguage}. If speaker is "me" and they made a mistake, the correct way to say it. If speaker is "them", a useful hint only when it really helps (politeness, a number, a cultural point). Otherwise leave it out.`;
 }
 
@@ -276,6 +307,7 @@ export function parseHelp(raw: string): AssistHelp {
         : [];
     const meant = String(json.meant ?? '').trim();
     return {
+        kind: json.kind === 'background' || json.kind === 'unclear' ? json.kind : 'conversation',
         speaker: json.speaker === 'me' ? 'me' : 'them',
         ...(meant ? { meant } : {}),
         translation: String(json.translation ?? '').trim(),
@@ -299,7 +331,7 @@ export async function getAssistHelp(
         model,
         contents: [{ role: 'user', parts: [{ text: prompt }] }],
         generationConfig: {
-            temperature: 0.2,
+            temperature: 0,
             maxOutputTokens: 700,
             responseMimeType: 'application/json',
             responseSchema: HELP_SCHEMA,
@@ -328,7 +360,16 @@ export async function getAssistHelp(
             if (strongFailed && !settled) { settled = true; clearTimeout(timer); reject(err); }
         });
     });
+    // Never show the model's own version of a sentence: only a word or two may be put right.
+    const { meant, ...rest } = help;
+    const repaired = meant ? safeRepair(sentence, meant) : '';
+    // If it rewrote more than that, its translation and replies are about a sentence nobody heard.
+    const invented = !!meant && !repaired && normalize(meant) !== normalize(sentence);
+    const checked: AssistHelp = invented
+        ? { kind: rest.kind === 'background' ? 'background' : 'unclear', speaker: rest.speaker, translation: '', replies: [] }
+        : { ...rest, ...(repaired ? { meant: repaired } : {}) };
     // The learner reading out one of our suggestions is the clearest signal of who spoke.
-    if (matchesSuggestion(sentence, context.lastReplies)) return { ...help, speaker: 'me', replies: [] };
-    return help;
+    if (matchesSuggestion(sentence, context.lastReplies)) return { ...checked, kind: 'conversation', speaker: 'me', replies: [] };
+    if (context.confirmed) return { ...checked, kind: checked.translation ? 'conversation' : 'unclear' };
+    return checked.kind === 'background' ? { ...checked, replies: [] } : checked;
 }
