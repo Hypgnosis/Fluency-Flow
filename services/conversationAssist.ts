@@ -3,9 +3,8 @@
  *
  * Listening uses a Gemini Live session as a live transcriber: the microphone streams in, the
  * session's input transcription gives the words as they are spoken, and the model is told to stay
- * silent. Measured 2026-11-23: gemini-3.1-flash-live-preview stays silent (no audio out) and
- * transcribes accurately; gemini-3.8-live still produced audio, and neither Live model accepts a
- * TEXT response, so the help itself comes from a fast text model, once per finished sentence.
+ * silent. No Live model accepts a TEXT response, so the help itself comes from a fast text model,
+ * once per finished sentence.
  */
 import { MicResampler } from '../utils/micResampler';
 import { createBlob, releaseLiveUrl, resolveLiveWebSocketUrl } from './geminiService';
@@ -18,17 +17,21 @@ import { safeRepair } from './tutorSkills/turnReview';
  * Models for the reply help, best first. Suggestions are phrases the learner will say out loud,
  * so they must be correct: Flash-Lite alone suggested "una agua" (should be "un agua").
  */
-export const HELP_MODELS = [...new Set(['gemini-3.5-flash', ...FAST_MODELS])];
+export const HELP_MODELS = [...new Set(['gemini-helium', ...FAST_MODELS])];
 
-export const LISTENER_MODEL = 'gemini-3.1-flash-live-preview';
 export const LISTENER_INSTRUCTION = 'You are a silent transcription device placed in a room. You never speak and never reply to anything you hear: every response you give is empty silence. Do not greet, do not answer questions, do not comment.';
 
 /**
- * How sure Gemini must be that someone is speaking. Measured 2026-12-23 with speech over music, crowds
- * and singing: the default invented sentences ("¿Cómo te llamas?") from crowd noise and picked up
- * lyrics; the low setting invented nothing, and still heard quiet voices and one-word answers.
+ * Listening models, best first, each with how sure it must be that someone is speaking. Measured
+ * 2026-12-23 with speech over music, crowds and singing. The right setting is opposite for the two:
+ * - gemini-live-1: LOW missed almost everything; HIGH heard quiet voices and one-word answers, and
+ *   invented nothing from crowds or music.
+ * - gemini-3.1-flash-live-preview: the default invented sentences from crowd noise; LOW did not.
  */
-export const LISTENER_ACTIVITY = { automaticActivityDetection: { startOfSpeechSensitivity: 'START_SENSITIVITY_LOW' } };
+export const LISTENERS = [
+    { model: 'gemini-live-1', startOfSpeechSensitivity: 'START_SENSITIVITY_HIGH' },
+    { model: 'gemini-3.1-flash-live-preview', startOfSpeechSensitivity: 'START_SENSITIVITY_LOW' },
+] as const;
 
 /** A sentence is finished when the transcriber goes quiet for this long (or ends its turn). */
 const SENTENCE_GAP_MS = 1200;
@@ -58,6 +61,8 @@ export class ConversationListener {
     private stopped = false;
     private paused = false;
     private reconnects = 0;
+    /** Which of LISTENERS is in use; moves on when one cannot start. */
+    private listener = 0;
 
     private resampler?: MicResampler;
 
@@ -119,6 +124,7 @@ export class ConversationListener {
     }
 
     private async connect(): Promise<void> {
+        const { model, startOfSpeechSensitivity } = LISTENERS[this.listener];
         const url = await resolveLiveWebSocketUrl(fetch, 'assist');
         await new Promise<void>((resolve, reject) => {
             const ws = new WebSocket(url);
@@ -128,11 +134,11 @@ export class ConversationListener {
             ws.addEventListener('close', () => releaseLiveUrl(url, ready));
             ws.onopen = () => ws.send(JSON.stringify({
                 setup: {
-                    model: `models/${LISTENER_MODEL}`,
+                    model: `models/${model}`,
                     generationConfig: { responseModalities: ['AUDIO'] },
                     systemInstruction: { parts: [{ text: LISTENER_INSTRUCTION }] },
                     inputAudioTranscription: this.hints.length ? { languageCodes: this.hints } : {},
-                    realtimeInputConfig: LISTENER_ACTIVITY,
+                    realtimeInputConfig: { automaticActivityDetection: { startOfSpeechSensitivity } },
                 },
             }));
             ws.onmessage = ev => {
@@ -154,6 +160,11 @@ export class ConversationListener {
                 if (!ready && this.hints.length && (ev?.code === 1007 || ev?.code === 1008)) {
                     // The language hints were refused: listen without them.
                     this.hints = [];
+                    this.connect().then(resolve, reject);
+                    return;
+                }
+                if (!ready && !this.stopped && this.listener < LISTENERS.length - 1) {
+                    this.listener++;
                     this.connect().then(resolve, reject);
                     return;
                 }

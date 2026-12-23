@@ -80,7 +80,7 @@ describe('startLiveSession with Tutor Skills', () => {
     });
 
     it('falls back to the next Live model when one cannot start', async () => {
-        expect(liveModelOrder()).toEqual(['gemini-3.8-live', 'gemini-3.1-flash-live-preview']);
+        expect(liveModelOrder()).toEqual(['gemini-3.8-live', 'gemini-live-1', 'gemini-3.1-flash-live-preview']);
         const cb = callbacks();
         const pending = startLiveSession(cb, 'Spanish', '', 'Beginner', 'English', 'Kore');
         const first = await setupSent();
@@ -88,7 +88,9 @@ describe('startLiveSession with Tutor Skills', () => {
         await vi.waitFor(() => expect(FakeWebSocket.all).toHaveLength(2));
         const second = FakeWebSocket.all[1];
         await vi.waitFor(() => expect(second.sent.length).toBe(1));
-        expect(second.sent[0].setup.model).toBe('models/gemini-3.1-flash-live-preview');
+        expect(second.sent[0].setup.model).toBe('models/gemini-live-1');
+        expect(second.sent[0].setup.realtimeInputConfig.automaticActivityDetection.silenceDurationMs).toBe(800);
+        expect(first.sent[0].setup.realtimeInputConfig).toBeUndefined();
         second.onmessage!({ data: JSON.stringify({ setupComplete: {} }) });
         await expect(pending).resolves.toBeTruthy();
         expect(cb.onOpen).toHaveBeenCalledTimes(1);

@@ -38,6 +38,7 @@ describe('lowLatencyThinking', () => {
     it('uses a budget for 2.5 models and a level for newer ones', () => {
         expect(lowLatencyThinking('gemini-2.5-flash')).toEqual({ thinkingBudget: 0 });
         expect(lowLatencyThinking('gemini-3.8-flash')).toEqual({ thinkingLevel: 'low' });
+        expect(lowLatencyThinking('gemini-helium')).toEqual({ thinkingLevel: 'minimal' });
         expect(lowLatencyThinking('gemini-3.5-flash-lite')).toEqual({ thinkingLevel: 'minimal' });
     });
 });
@@ -207,7 +208,7 @@ describe('model cooldown', () => {
     afterEach(() => vi.unstubAllGlobals());
 
     it('tries the best model first and keeps 2.5 Flash ahead of the lite model', () => {
-        expect(TEXT_MODELS).toEqual(['gemini-3.8-flash', 'gemini-3.5-flash', 'gemini-2.5-flash', 'gemini-3.5-flash-lite']);
+        expect(TEXT_MODELS).toEqual(['gemini-helium', 'gemini-3.5-flash', 'gemini-2.5-flash', 'gemini-3.5-flash-lite']);
     });
 
     it('skips a model that just failed, but never drops it entirely', async () => {

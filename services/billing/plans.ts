@@ -34,7 +34,7 @@ export interface Plan {
 
 /** Measured on 2026-11-24 with real sessions, at Gemini paid-tier prices, with a safety margin. */
 export const COST_USD = {
-    /** One minute of Talk (gemini-3.8-live, context compression on, plus the per-turn review). */
+    /** One minute of Talk (gemini-3.8-live; gemini-live-1 has the same list prices, context compression on, plus the per-turn review). */
     talkPerMinute: 0.07,
     /** One minute of Conversation Assist listening (the help calls are metered as text). */
     assistPerMinute: 0.012,
@@ -51,11 +51,13 @@ export const DEFAULT_USD_MXN = 19;
 /** Gemini paid-tier prices, USD per 1M tokens (aistudio.google.com/docs/pricing, 2026-11-24). */
 export const TEXT_PRICES: Record<string, { input: number; audioInput?: number; output: number }> = {
     // 3.8-flash and 3.5-flash (routed to 3.6-flash) double on 2027-01-01; the higher price is used.
+    'gemini-helium': { input: 1.5, output: 7.5 },
     'gemini-3.8-flash': { input: 1.5, output: 7.5 },
     'gemini-3.5-flash': { input: 1.5, output: 9 },
     'gemini-3.5-flash-lite': { input: 0.3, output: 2.5 },
     'gemini-2.5-flash': { input: 0.3, audioInput: 1, output: 2.5 },
-    'gemini-3.5-transcribe': { input: 1, output: 4 },
+    'gemini-transcribe-1': { input: 1.25, output: 7.5 },
+    'gemini-3.5-transcribe': { input: 2, output: 12 },
 };
 const UNKNOWN_MODEL_PRICE = { input: 1.5, output: 9 };
 

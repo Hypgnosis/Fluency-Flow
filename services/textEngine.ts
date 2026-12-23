@@ -3,7 +3,7 @@
  * cloud or Gemma on this device. Mirrors how Gallery lets every task run on any compatible model.
  */
 
-import { TEXT_MODELS, MODEL_TIMEOUT_MS, lowLatencyThinking, streamWithFallback, type Content } from './genaiClient';
+import { FAST_MODELS, TEXT_MODELS, MODEL_TIMEOUT_MS, lowLatencyThinking, streamWithFallback, type Content } from './genaiClient';
 import { onDeviceRuntime, type ChatTurn, type SamplingParams } from './onDevice/runtime';
 
 export type EngineKind = 'cloud' | 'device';
@@ -23,6 +23,8 @@ export interface ReplyRequest {
     history?: ChatTurn[];
     message: string;
     params?: SamplingParams;
+    /** Cloud only: use the quickest models, for spoken replies where waiting feels broken. */
+    fast?: boolean;
     signal?: AbortSignal;
     onStats?: (stats: ReplyStats) => void;
 }
@@ -44,13 +46,14 @@ async function* streamCloud(req: ReplyRequest): AsyncGenerator<string> {
     ];
     const started = performance.now();
     let firstAt = 0;
-    for await (const chunk of streamWithFallback(TEXT_MODELS, model => ({
+    for await (const chunk of streamWithFallback(req.fast ? FAST_MODELS : TEXT_MODELS, model => ({
         model,
         systemInstruction: req.system,
         contents,
         generationConfig: {
             ...(req.params?.temperature !== undefined ? { temperature: req.params.temperature } : {}),
-            ...(req.params?.topK !== undefined ? { topK: req.params.topK } : {}),
+            // gemini-helium does not take topK.
+            ...(req.params?.topK !== undefined && model !== 'gemini-helium' ? { topK: req.params.topK } : {}),
             ...(req.params?.topP !== undefined ? { topP: req.params.topP } : {}),
             maxOutputTokens: req.params?.maxOutputTokens ?? 1024,
             thinkingConfig: lowLatencyThinking(model),

@@ -14,6 +14,8 @@ export type SessionStatus = 'connecting' | 'live' | 'ended';
 
 interface SessionViewProps {
     status: SessionStatus;
+    /** Replaces the standard title and hint (free voice takes turns differently). */
+    statusText?: [string, string];
     startedAt: number;
     volume: number;
     tutorSpeaking: boolean;
@@ -83,7 +85,7 @@ export const SessionView: React.FC<SessionViewProps> = (p) => {
         el?.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
     }, [p.log]);
 
-    const [title, detail] =
+    const [title, detail] = p.statusText ? p.statusText :
         p.status === 'connecting' ? ['Connecting', 'Allow the microphone if asked']
             : p.status === 'ended' ? ['Conversation ended', 'Read it back, or go again']
                 : p.tutorSpeaking ? ['Tutor speaking', 'Talk over them any time']

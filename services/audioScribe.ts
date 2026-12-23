@@ -58,8 +58,9 @@ export async function fileToWav(file: Blob): Promise<{ wav: Blob; seconds: numbe
  * Step 1 models: a dedicated transcription model first (verbatim, fast), then a general model with a
  * strict verbatim prompt. In testing, asking for transcript + translation in one request made models
  * silently "fix" the speaker's grammar ("yo va" became "yo iba"); transcription alone stays faithful.
+ * gemini-transcribe-1 kept "Yo tener dos hermanos" as said, where 3.5-transcribe wrote "Yo tengo".
  */
-export const TRANSCRIBE_MODELS = ['gemini-3.5-transcribe', FALLBACK_MODEL];
+export const TRANSCRIBE_MODELS = ['gemini-transcribe-1', 'gemini-3.5-transcribe', FALLBACK_MODEL];
 
 export const VERBATIM_PROMPT = 'Transcribe this audio verbatim, word for word, in the original language, with punctuation. '
     + 'Do not correct grammar or word choice, even if the speaker makes mistakes. Mark unclear words as [inaudible]. '

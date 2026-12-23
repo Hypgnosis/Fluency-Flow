@@ -55,7 +55,7 @@ describe('understanding the learner', () => {
     it('moves on to the next model for any other failure', async () => {
         reply = s => (s.model === 'models/gemini-3.8-live' ? 1011 : 'ready');
         await start('Slovak');
-        expect(setups.map(s => s.model)).toEqual(['models/gemini-3.8-live', 'models/gemini-3.1-flash-live-preview']);
+        expect(setups.map(s => s.model)).toEqual(['models/gemini-3.8-live', 'models/gemini-live-1']);
     });
 
     it('leaves Yucatec Mayan to automatic detection instead of naming only English', () => {

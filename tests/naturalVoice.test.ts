@@ -1,7 +1,7 @@
 vi.mock('../services/firebase', () => ({ auth: null, db: null, isFirebaseConfigured: false }));
 
 import { _setLiveConfig } from '../services/geminiService';
-import { _createNaturalVoice, READER_MODEL } from '../services/naturalVoice';
+import { _createNaturalVoice, READER_MODELS } from '../services/naturalVoice';
 import { languageNameForLocale } from '../services/languages';
 
 class FakeWebSocket {
@@ -56,7 +56,7 @@ describe('natural voice reader', () => {
         const done = voice.say('That is a mug. In Spanish we say "la taza".');
         const ws = await ready();
         const setup = ws.sent[0].setup;
-        expect(setup.model).toBe(`models/${READER_MODEL}`);
+        expect(setup.model).toBe(`models/${READER_MODELS[0]}`);
         expect(setup.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName).toBe('Kore');
         expect(setup.systemInstruction.parts[0].text).toMatch(/word for word/);
         await vi.waitFor(() => expect(ws.sent[1]).toEqual({ realtimeInput: { text: '<script>That is a mug. In Spanish we say "la taza".</script>' } }));
@@ -85,8 +85,10 @@ describe('natural voice reader', () => {
         const voice = _createNaturalVoice();
         voice.configure({ enabled: true });
         const done = voice.say('Hola.');
-        await vi.waitFor(() => expect(FakeWebSocket.all).toHaveLength(1));
-        FakeWebSocket.all[0].onclose?.({ code: 1011 });
+        for (let i = 0; i < READER_MODELS.length; i++) {
+            await vi.waitFor(() => expect(FakeWebSocket.all[i]?.sent[0]?.setup.model).toBe(`models/${READER_MODELS[i]}`));
+            FakeWebSocket.all[i].onclose?.({ code: 1011 });
+        }
         await expect(done).rejects.toThrow(/could not start/);
     });
 
@@ -110,7 +112,7 @@ describe('language hints', () => {
         void voice.say('pan', 'Spanish');
         await vi.waitFor(() => expect(FakeWebSocket.all[0]?.sent.length).toBe(1));
         FakeWebSocket.all[0].server({ setupComplete: {} });
-        await vi.waitFor(() => expect(FakeWebSocket.all[0].sent[1]).toEqual({ realtimeInput: { text: '<script language="Spanish">pan</script>' } }));
+        await vi.waitFor(() => expect(FakeWebSocket.all[0].sent[1]).toEqual({ realtimeInput: { text: '<script>pan</script>\n(The script is in Spanish.)' } }));
     });
 
     it('maps locales to language names', () => {

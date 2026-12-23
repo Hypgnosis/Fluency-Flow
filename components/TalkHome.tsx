@@ -35,11 +35,13 @@ interface TalkHomeProps {
     perks: string[];
     error: string | null;
     onStart: () => void;
+    /** Starts the free voice mode; missing when this browser cannot listen and speak by itself. */
+    onStartFree?: () => void;
     onSettings: () => void;
 }
 
 /** Talk, before a conversation: your settings as one sentence, and a place to talk in. */
-export const TalkHome: React.FC<TalkHomeProps> = ({ place, onPlace, perks, error, onStart, onSettings }) => {
+export const TalkHome: React.FC<TalkHomeProps> = ({ place, onPlace, perks, error, onStart, onStartFree, onSettings }) => {
     const s = useLearningSettings();
     const language = languageMeta(s.learnLanguage);
     const beta = [language, languageMeta(s.nativeLanguage)].find(l => l.beta);
@@ -66,7 +68,9 @@ export const TalkHome: React.FC<TalkHomeProps> = ({ place, onPlace, perks, error
                 {error && <div className="notice" role="alert">{error}</div>}
                 <div className="go">
                     <button type="button" className="btn btn-gold btn-lg" onClick={onStart}><MicrophoneIcon />Start talking</button>
+                    {onStartFree && <button type="button" className="btn btn-lg" onClick={onStartFree}>Try free voice</button>}
                 </div>
+                {onStartFree && <p className="home-extra mute small">Free voice uses no voice minutes. It sounds more robotic, and you take turns. Your browser may send what you say to its own speech service.</p>}
                 <p className="home-extra mute small">
                     {perks.length > 0 && <>{perks.join(', ')}. </>}
                     <button type="button" className="link text-white" onClick={onSettings}>Change what your tutor does</button>

@@ -24,7 +24,7 @@ describe('audio scribe', () => {
 
     it('transcribes verbatim, then asks for translation, words and corrections', () => {
         expect(VERBATIM_PROMPT).toContain('Do not correct grammar');
-        expect(TRANSCRIBE_MODELS[0]).toBe('gemini-3.5-transcribe');
+        expect(TRANSCRIBE_MODELS[0]).toBe('gemini-transcribe-1');
         const p = buildAnalysisPrompt('Ayer yo va al mercado', 'English', 'Spanish', 'Beginner');
         expect(p).toContain('Transcript: """Ayer yo va al mercado"""');
         expect(p).toContain('beginner learner of Spanish');
@@ -57,7 +57,7 @@ describe('audio scribe', () => {
         expect(result.transcript).toBe('Ayer yo va al mercado.');
 
         const [url1, init1] = fetchMock.mock.calls[0];
-        expect(url1).toContain('gemini-3.5-transcribe:generateContent');
+        expect(url1).toContain('gemini-transcribe-1:generateContent');
         const body1 = JSON.parse(init1.body);
         expect(body1.contents[0].parts[0]).toEqual({ inlineData: { mimeType: 'audio/wav', data: 'UklGRg==' } });
         expect(body1.generationConfig.thinkingConfig).toBeUndefined();

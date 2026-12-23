@@ -42,7 +42,8 @@ describe('textEngine', () => {
         expect(body.systemInstruction).toEqual({ parts: [{ text: 'Be a tutor.' }] });
         expect(body.contents.map((c: any) => c.role)).toEqual(['user', 'model', 'user']);
         expect(body.contents[2].parts[0].text).toBe('¿cómo estás?');
-        expect(body.generationConfig).toMatchObject({ temperature: 0.4, topK: 20, topP: 0.9, maxOutputTokens: 200 });
+        expect(body.generationConfig).toMatchObject({ temperature: 0.4, topP: 0.9, maxOutputTokens: 200 });
+        expect(body.generationConfig.topK).toBeUndefined(); // gemini-helium does not take it
         expect(stats).toMatchObject({ engine: 'cloud', label: 'Gemini (cloud)' });
         expect(stats!.ttftMs).toBeGreaterThanOrEqual(0);
     });

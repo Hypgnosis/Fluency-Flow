@@ -2,7 +2,7 @@ vi.mock('../services/firebase', () => ({ auth: null, db: null, isFirebaseConfigu
 
 import { _setLiveConfig } from '../services/geminiService';
 import {
-    ConversationListener, LISTENER_MODEL, buildHelpPrompt, getAssistHelp, matchesSuggestion, parseHelp,
+    ConversationListener, LISTENERS, buildHelpPrompt, getAssistHelp, matchesSuggestion, parseHelp,
 } from '../services/conversationAssist';
 
 class FakeWebSocket {
@@ -45,7 +45,7 @@ describe('conversation listener', () => {
     it('asks a silent Live model for live transcription only', async () => {
         const { ws } = await connected({ onPartial: vi.fn(), onSentence: vi.fn(), onError: vi.fn() });
         const setup = ws.sent[0].setup;
-        expect(setup.model).toBe(`models/${LISTENER_MODEL}`);
+        expect(setup.model).toBe(`models/${LISTENERS[0].model}`);
         expect(setup.inputAudioTranscription).toEqual({});
         expect(setup.systemInstruction.parts[0].text).toMatch(/never speak/i);
     });
@@ -74,9 +74,22 @@ describe('conversation listener', () => {
         expect(cb.onSentence).toHaveBeenCalledWith('¿Quieres algo de beber?');
     });
 
-    it('ignores background sound better by asking for clear speech', async () => {
+    it('falls back to the older listener, with its own sensitivity, when the first cannot start', async () => {
+        const listener = new ConversationListener({ onPartial: vi.fn(), onSentence: vi.fn(), onError: vi.fn() }, 'Spanish', 'English');
+        const ready = (listener as any).connect();
+        for (let i = 0; i < LISTENERS.length; i++) {
+            await vi.waitFor(() => expect(FakeWebSocket.all[i]?.sent.length).toBe(1));
+            const { setup } = FakeWebSocket.all[i].sent[0];
+            expect(setup.model).toBe(`models/${LISTENERS[i].model}`);
+            expect(setup.realtimeInputConfig.automaticActivityDetection.startOfSpeechSensitivity).toBe(LISTENERS[i].startOfSpeechSensitivity);
+            FakeWebSocket.all[i].onclose!({ code: 1011 });
+        }
+        await expect(ready).rejects.toThrow('Could not start listening');
+    });
+
+    it('uses the sensitivity measured for the model', async () => {
         const { ws } = await connected({ onPartial: vi.fn(), onSentence: vi.fn(), onError: vi.fn() });
-        expect(ws.sent[0].setup.realtimeInputConfig.automaticActivityDetection.startOfSpeechSensitivity).toBe('START_SENSITIVITY_LOW');
+        expect(ws.sent[0].setup.realtimeInputConfig.automaticActivityDetection.startOfSpeechSensitivity).toBe('START_SENSITIVITY_HIGH');
     });
 
     it.each(['<noise>', ' .', 'こんにちは'])('never reports %s as something said', async text => {
@@ -152,13 +165,13 @@ describe('reply help timing', () => {
     const answer = (replies: string[]) => JSON.stringify({ speaker: 'them', translation: 't', replies: replies.map(text => ({ text, meaning: 'm' })) });
 
     it('prefers the better model when it answers in time', async () => {
-        const generate = vi.fn((models: string[]) => Promise.resolve(answer([models[0] === 'gemini-3.5-flash' ? 'Un agua, por favor.' : 'Una agua, por favor.'])));
+        const generate = vi.fn((models: string[]) => Promise.resolve(answer([models[0] === 'gemini-helium' ? 'Un agua, por favor.' : 'Una agua, por favor.'])));
         const help = await getAssistHelp('¿Quiere algo de beber?', context, generate as any, 200);
         expect(help.replies[0].text).toBe('Un agua, por favor.');
     });
 
     it('uses the fast model when the better one is too slow', async () => {
-        const generate = vi.fn((models: string[]) => models[0] === 'gemini-3.5-flash'
+        const generate = vi.fn((models: string[]) => models[0] === 'gemini-helium'
             ? new Promise(r => setTimeout(() => r(answer(["slow"])), 4000))
             : Promise.resolve(answer(['fast'])));
         const started = Date.now();

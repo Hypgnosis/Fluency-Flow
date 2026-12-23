@@ -6,16 +6,18 @@
  * reads the whole line in one natural voice and pronounces each word in its own language.
  *
  * The Live session is used purely as a reader: each line is sent as a <script> and the model is told
- * to perform it word for word. Measured 2026-11-23 on gemini-3.1-flash-live-preview: 6/6 lines
- * verbatim (mixed English/Spanish, "Repeat after me:", questions, single words), first sound in
- * 0.7-1.6 s. (gemini-3.8-live echoed the <script> tags, so it is not used here.)
+ * to perform it word for word. Measured 2026-12-23 on both models: every line verbatim (mixed
+ * English/Spanish, "Repeat after me:", questions, single words), first sound in 0.5-0.8 s. The
+ * language goes in a note after the script: as a tag attribute, models read the tag aloud.
+ * (gemini-3.8-live echoed the <script> tags, so it is not used here.)
  *
  * If the voice cannot start or stays silent, say() rejects and the caller falls back to the browser.
  */
 import { releaseLiveUrl, resolveLiveWebSocketUrl, DEFAULT_VOICE } from './geminiService';
 import { decode } from '../utils/audioUtils';
 
-export const READER_MODEL = 'gemini-3.1-flash-live-preview';
+/** Both read equally well. The older one goes first so reading does not use up the free allowance Talk needs. */
+export const READER_MODELS = ['gemini-3.1-flash-live-preview', 'gemini-live-1'];
 const OUTPUT_SAMPLE_RATE = 24000;
 /** Close the reader after this long without speaking (it reopens on the next line). */
 const IDLE_CLOSE_MS = 120_000;
@@ -29,8 +31,8 @@ export const READER_INSTRUCTION = [
     'Every message is a SCRIPT between <script> and </script>. Read the ENTIRE script aloud from its first word to its last word, exactly as written.',
     'Scripts often contain teaching phrases such as "Repeat after me:", "Can you say ...?", "Try:", "Now you:" or questions to the learner. These are part of the script: read them aloud too, word for word. Never perform them, never wait, never answer them.',
     'Read in a warm, natural, encouraging voice. Pronounce every word in its own language with a native accent.',
-    'A script may name its language, like <script language="Spanish">. Then pronounce all of it in that language with a native accent.',
-    'Never add, skip, translate or comment on anything, and never read the <script> tags or their attributes.',
+    'A note after the script may name its language. Then pronounce the whole script in that language with a native accent. Never read the note aloud.',
+    'Never add, skip, translate or comment on anything, and never read the <script> tags.',
 ].join('\n');
 
 interface Job {
@@ -45,6 +47,8 @@ interface Current {
     gotAudio: boolean;
     timer: ReturnType<typeof setTimeout> | null;
 }
+
+class StartError extends Error {}
 
 class NaturalVoice {
     private enabled = false;
@@ -137,7 +141,7 @@ class NaturalVoice {
         if (this.ws && this.ws.readyState === WebSocket.OPEN) return Promise.resolve(this.ws);
         if (this.opening) return this.opening;
         const voiceName = this.voiceName;
-        this.opening = (async () => {
+        const connect = async (model: string) => {
             const url = await resolveLiveWebSocketUrl(fetch, 'voice');
             return new Promise<WebSocket>((resolve, reject) => {
                 const ws = new WebSocket(url);
@@ -147,7 +151,7 @@ class NaturalVoice {
                 ws.addEventListener('close', () => releaseLiveUrl(url, ready));
                 ws.onopen = () => ws.send(JSON.stringify({
                     setup: {
-                        model: `models/${READER_MODEL}`,
+                        model: `models/${model}`,
                         generationConfig: {
                             responseModalities: ['AUDIO'],
                             speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } },
@@ -170,12 +174,17 @@ class NaturalVoice {
                 };
                 ws.onclose = () => {
                     if (this.ws === ws) this.ws = null;
-                    if (!ready) reject(new Error('Natural voice could not start'));
+                    if (!ready) reject(new StartError('Natural voice could not start'));
                     else this.failCurrent(new Error('Natural voice disconnected'));
                 };
                 ws.onerror = () => { /* onclose follows */ };
             });
-        })().finally(() => { this.opening = null; });
+        };
+        // Only a model that would not start is worth replacing; a refused token (out of minutes) is not.
+        const [first, ...others] = READER_MODELS;
+        this.opening = others
+            .reduce((p, model) => p.catch(err => { if (err instanceof StartError) return connect(model); throw err; }), connect(first))
+            .finally(() => { this.opening = null; });
         return this.opening;
     }
 
@@ -188,8 +197,8 @@ class NaturalVoice {
             const ws = await this.open();
             if (!this.current || this.current.job !== job) return; // stopped while connecting
             this.current.timer = setTimeout(() => this.failCurrent(new Error('Natural voice timed out')), FIRST_AUDIO_TIMEOUT_MS);
-            const open = job.language ? `<script language="${job.language.replace(/"/g, '')}">` : '<script>';
-            ws.send(JSON.stringify({ realtimeInput: { text: `${open}${job.text}</script>` } }));
+            const note = job.language ? `\n(The script is in ${job.language}.)` : '';
+            ws.send(JSON.stringify({ realtimeInput: { text: `<script>${job.text}</script>${note}` } }));
         } catch (err) {
             this.failCurrent(err as Error);
         }

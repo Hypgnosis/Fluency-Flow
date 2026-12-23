@@ -13,7 +13,7 @@ import { handlePaymentRequired, isBillingRefusal } from './billing';
 const DIRECT_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
 
 /** Quality model for teacher replies. Override with GEMINI_TEXT_MODEL. */
-export const TEXT_MODEL = process.env.GEMINI_TEXT_MODEL || 'gemini-3.8-flash';
+export const TEXT_MODEL = process.env.GEMINI_TEXT_MODEL || 'gemini-helium';
 /** Cheap, fast model for extraction tasks. Override with GEMINI_FAST_MODEL. */
 export const FAST_MODEL = process.env.GEMINI_FAST_MODEL || 'gemini-3.5-flash-lite';
 /** Reliable fallback when the newer models are overloaded (available to existing 2.5 users). */
@@ -23,6 +23,7 @@ const unique = (models: string[]) => [...new Set(models.filter(Boolean))];
 /**
  * Try order for quality tasks (Lens teacher replies). In November 2026 the 3.x Flash models were
  * often overloaded (503 after up to 13 s), while gemini-2.5-flash answered in under a second.
+ * 2026-12-23: gemini-helium replaced gemini-3.8-flash, which timed out after 20 s; helium took 2-5 s.
  */
 export const TEXT_MODELS = unique([TEXT_MODEL, 'gemini-3.5-flash', FALLBACK_MODEL, FAST_MODEL]);
 /** Try order for fast tasks (extraction, reviews). */
@@ -89,7 +90,7 @@ export class GenAiError extends Error {
  */
 export function lowLatencyThinking(model: string): Record<string, unknown> {
     if (/^gemini-2\.5/.test(model)) return { thinkingBudget: 0 };
-    return { thinkingLevel: /lite/.test(model) ? 'minimal' : 'low' };
+    return { thinkingLevel: /lite|helium/.test(model) ? 'minimal' : 'low' };
 }
 
 /** Splits buffered server-sent-event text into complete `data:` payloads and the unfinished rest. */

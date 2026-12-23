@@ -7,16 +7,19 @@ import type { LivePurpose } from './billing/plans';
 import type { LiveFunctionResponse } from './tutorSkills/types';
 
 /**
- * Live (voice) models, best first. In November 2026 tests with real spoken audio, gemini-3.8-live
- * corrected learners accurately with ~1.2 s latency; the 2.5 native-audio model interrupted itself.
+ * Live (voice) models, best first. On 2026-12-23, with the real tutor instructions and spoken Spanish,
+ * gemini-live-1 caught every planted mistake with no false corrections, and answered slightly sooner
+ * than gemini-3.8-live. Each model has its own usage limit, so the older ones also cover busy times.
  * If a model is unavailable when a session starts, the next one is tried.
  * Override the first choice with GEMINI_LIVE_MODEL.
  */
-export const DEFAULT_LIVE_MODEL = 'gemini-3.8-live';
+export const DEFAULT_LIVE_MODEL = 'gemini-live-1';
 /** The tutor's voice until the learner picks another. */
 export const DEFAULT_VOICE = 'Kore';
 // gemini-2.5-flash-native-audio is left out on purpose: it wrote clear speech down as "<noise>" or ".".
-const FALLBACK_LIVE_MODELS = ['gemini-3.1-flash-live-preview'];
+const FALLBACK_LIVE_MODELS = ['gemini-3.8-live', 'gemini-3.1-flash-live-preview'];
+/** gemini-live-1 takes its turn sooner than older models; learners need a little longer to finish. */
+const LEARNER_PAUSE = { automaticActivityDetection: { silenceDurationMs: 800 } };
 /** Shown when Google refuses a session because too many are in use. */
 export const LIVE_BUSY_MESSAGE = 'The tutor is busy right now. Please wait a minute, then try again.';
 const API_VERSION = 'v1beta';
@@ -239,6 +242,7 @@ export async function startLiveSession(
       // Live re-bills the whole conversation on every turn, so without this a session's cost per
       // minute keeps growing. Tested on 3.8-live; do not combine with sessionResumption (no replies).
       contextWindowCompression: LIVE_CONTEXT_WINDOW,
+      ...(model === 'gemini-live-1' ? { realtimeInputConfig: LEARNER_PAUSE } : {}),
       ...(tools?.functionDeclarations.length
         ? { tools: [{ functionDeclarations: tools.functionDeclarations }] }
         : {}),

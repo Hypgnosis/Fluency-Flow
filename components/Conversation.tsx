@@ -21,6 +21,8 @@ import { PLACES, type Place } from './shell/places';
 import { useShell } from './shell/shellContext';
 import { SessionView } from './SessionView';
 import { TalkHome } from './TalkHome';
+import { FreeVoice } from './FreeVoice';
+import { isDictationSupported } from '../services/speech';
 
 type ConnectionState = 'IDLE' | 'CONNECTING' | 'CONNECTED' | 'DISCONNECTED' | 'ERROR';
 
@@ -45,6 +47,8 @@ const Conversation: React.FC = () => {
     const [volume, setVolume] = useState<number>(0);
     const [tutorSpeaking, setTutorSpeaking] = useState(false);
     const [place, setPlace] = useState<Place>(PLACES[0]);
+    const [freeVoice, setFreeVoice] = useState(false);
+    const canFreeVoice = isDictationSupported() && 'speechSynthesis' in window;
     const [sessionStartTime, setSessionStartTime] = useState<number>(0);
 
     // Tutor Skills (port of Google AI Edge Gallery's Agent Skills onto Live API function calling)
@@ -851,6 +855,8 @@ const Conversation: React.FC = () => {
         setConnectionState('IDLE');
     }, [releaseRecordings]);
 
+    if (freeVoice) return <FreeVoice place={place} onLeave={() => setFreeVoice(false)} />;
+
     if (!isConversationActive && transcriptionLog.length === 0) {
         const on = new Set(enabledSkills(skillPrefs).map(s => s.name));
         const perks = [
@@ -861,7 +867,7 @@ const Conversation: React.FC = () => {
             sceneImagesEnabled && 'illustrates the scene',
         ].filter((p): p is string => !!p);
         if (perks.length) perks[0] = perks[0][0].toUpperCase() + perks[0].slice(1);
-        return <TalkHome place={place} onPlace={setPlace} perks={perks} error={error} onStart={startConversation} onSettings={shell.openSettings} />;
+        return <TalkHome place={place} onPlace={setPlace} perks={perks} error={error} onStart={startConversation} onStartFree={canFreeVoice ? () => setFreeVoice(true) : undefined} onSettings={shell.openSettings} />;
     }
 
     return (
